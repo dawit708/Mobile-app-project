@@ -13,6 +13,8 @@ const eventRoutes = require("./routes/eventRoutes");
 const clubRoutes = require("./routes/clubRoutes");
 const facilityRoutes = require("./routes/facilityRoutes");
 const serviceCategoryRoutes = require("./routes/serviceCategoryRoutes");
+const serviceRequestRoutes = require("./routes/serviceRequestRoutes");
+const requestAssignmentRoutes = require("./routes/requestAssignmentRoutes");
 const app = express();
 
 // ------------------------------------------------------------------
@@ -44,6 +46,8 @@ app.use("/api/events", eventRoutes);
 app.use("/api/clubs", clubRoutes);
 app.use("/api/facilities", facilityRoutes);
 app.use("/api/service-categories", serviceCategoryRoutes);
+app.use("/api/service-requests", serviceRequestRoutes);
+app.use("/api/request-assignments", requestAssignmentRoutes);
 // Swagger UI
 app.use(
   "/api-docs",
