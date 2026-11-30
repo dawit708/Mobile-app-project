@@ -15,11 +15,10 @@ const facilityRoutes = require("./routes/facilityRoutes");
 const serviceCategoryRoutes = require("./routes/serviceCategoryRoutes");
 const serviceRequestRoutes = require("./routes/serviceRequestRoutes");
 const requestAssignmentRoutes = require("./routes/requestAssignmentRoutes");
+const feedbackRoutes = require("./routes/feedbackRoutes");
+const emergencyAlertRoutes = require("./routes/emergencyAlertRoutes");
+const emergencyContactRoutes = require("./routes/emergencyContactRoutes");
 const app = express();
-
-// ------------------------------------------------------------------
-// helmet: allow Swagger UI's inline script/style, keep the rest secure
-// ------------------------------------------------------------------
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -48,6 +47,9 @@ app.use("/api/facilities", facilityRoutes);
 app.use("/api/service-categories", serviceCategoryRoutes);
 app.use("/api/service-requests", serviceRequestRoutes);
 app.use("/api/request-assignments", requestAssignmentRoutes);
+app.use("/api/feedback", feedbackRoutes);
+app.use("/api/emergency-alerts", emergencyAlertRoutes);
+app.use("/api/emergency-contacts", emergencyContactRoutes);
 // Swagger UI
 app.use(
   "/api-docs",
