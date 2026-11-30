@@ -3,7 +3,6 @@ const ALLOWED_AUDIENCES = ["all", "student", "staff", "guest"];
 
 const ALLOWED_STATUSES = ["draft", "published", "archived"];
 
-// Validate announcement ID
 const validateAnnouncementId = (id) => {
   if (!/^[1-9]\d*$/.test(String(id))) {
     return "Invalid announcement ID";
@@ -12,7 +11,6 @@ const validateAnnouncementId = (id) => {
   return null;
 };
 
-// Validate date values
 const isValidDate = (value) => {
   if (value === null || value === undefined || value === "") {
     return true;
@@ -21,7 +19,6 @@ const isValidDate = (value) => {
   return !Number.isNaN(Date.parse(value));
 };
 
-// Validate announcement data
 const validateAnnouncement = (data, isUpdate = false) => {
   const errors = [];
 
