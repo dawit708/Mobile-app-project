@@ -4,6 +4,9 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 
+const MAX_LOGIN_ATTEMPTS = 3;
+const LOCKOUT_MINUTES = 15;
+
 // Generate access token
 const generateAccessToken = (user) => {
   return jwt.sign(
@@ -61,6 +64,13 @@ const register = async (req, res) => {
       });
     }
 
+    if (typeof email !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address.",
+      });
+    }
+
     const normalizedEmail = email.trim().toLowerCase();
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
@@ -77,7 +87,13 @@ const register = async (req, res) => {
       });
     }
 
-    // Find Student role; users cannot choose their own role
+    if (typeof full_name !== "string" || !full_name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid full name.",
+      });
+    }
+
     const roleResult = await pool.query(
       "SELECT role_id FROM roles WHERE role_name = $1",
       ["Student"]
@@ -123,7 +139,6 @@ const register = async (req, res) => {
       message: "Student account registered successfully.",
       user: result.rows[0],
     });
-
   } catch (error) {
     console.error("Registration error:", error.message);
 
@@ -141,27 +156,54 @@ const register = async (req, res) => {
   }
 };
 
-// USER LOGIN
+// USER LOGIN WITH TEMPORARY ACCOUNT LOCKOUT
 const login = async (req, res) => {
-  try {
-    const { email, password } = req.body;
+  let client;
 
-    if (!email || !password) {
+  try {
+    const { email, password } = req.body || {};
+
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !email.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: "Email and password are required.",
       });
     }
 
-    const result = await pool.query(
-      `SELECT u.*, r.role_name
+    const normalizedEmail = email.trim().toLowerCase();
+
+    client = await pool.connect();
+
+    await client.query("BEGIN");
+
+    // Lock the user row to prevent simultaneous attempts
+    // from bypassing the failed-login counter.
+    const result = await client.query(
+      `SELECT
+          u.user_id,
+          u.full_name,
+          u.email,
+          u.phone_number,
+          u.password_hash,
+          u.account_status,
+          u.failed_login_attempts,
+          u.locked_until,
+          r.role_name
        FROM users u
        JOIN roles r ON u.role_id = r.role_id
-       WHERE u.email = $1`,
-      [email.trim().toLowerCase()]
+       WHERE u.email = $1
+       FOR UPDATE OF u`,
+      [normalizedEmail]
     );
 
     if (result.rows.length === 0) {
+      await client.query("ROLLBACK");
+
       return res.status(401).json({
         success: false,
         message: "Invalid email or password.",
@@ -170,29 +212,115 @@ const login = async (req, res) => {
 
     const user = result.rows[0];
 
+    // Check whether the account is currently locked.
+    const isLocked =
+      user.locked_until &&
+      new Date(user.locked_until).getTime() > Date.now();
+
+    if (isLocked) {
+      await client.query("ROLLBACK");
+
+      return res.status(423).json({
+        success: false,
+        message:
+          "Too many unsuccessful login attempts. Please try again after the temporary lockout expires.",
+        lockedUntil: user.locked_until,
+      });
+    }
+
+    // If the previous lockout expired, reset the counter
+    // before processing the new attempt.
+    const lockoutExpired =
+      user.locked_until &&
+      new Date(user.locked_until).getTime() <= Date.now();
+
+    let failedAttempts = lockoutExpired
+      ? 0
+      : Number(user.failed_login_attempts || 0);
+
+    // Compare submitted password with stored password hash.
     const passwordMatches = await bcrypt.compare(
       password,
       user.password_hash
     );
 
     if (!passwordMatches) {
+      failedAttempts += 1;
+
+      if (failedAttempts >= MAX_LOGIN_ATTEMPTS) {
+        const lockResult = await client.query(
+          `UPDATE users
+           SET failed_login_attempts = $1,
+               locked_until = NOW() + ($2 * INTERVAL '1 minute'),
+               last_failed_login_at = NOW()
+           WHERE user_id = $3
+           RETURNING locked_until`,
+          [failedAttempts, LOCKOUT_MINUTES, user.user_id]
+        );
+
+        await client.query("COMMIT");
+
+        return res.status(423).json({
+          success: false,
+          message:
+            "Too many unsuccessful login attempts. Your account is temporarily locked.",
+          lockedUntil: lockResult.rows[0].locked_until,
+        });
+      }
+
+      await client.query(
+        `UPDATE users
+         SET failed_login_attempts = $1,
+             locked_until = NULL,
+             last_failed_login_at = NOW()
+         WHERE user_id = $2`,
+        [failedAttempts, user.user_id]
+      );
+
+      await client.query("COMMIT");
+
       return res.status(401).json({
         success: false,
         message: "Invalid email or password.",
+        remainingAttempts: MAX_LOGIN_ATTEMPTS - failedAttempts,
       });
     }
 
+    // Check account status after password verification.
     if (user.account_status !== "active") {
+      await client.query("ROLLBACK");
+
       return res.status(403).json({
         success: false,
         message: "Your account is not active. Contact an administrator.",
       });
     }
 
+    // Reset failed login information after successful login.
+    await client.query(
+      `UPDATE users
+       SET failed_login_attempts = 0,
+           locked_until = NULL,
+           last_failed_login_at = NULL
+       WHERE user_id = $1`,
+      [user.user_id]
+    );
+
+    // Generate tokens.
     const accessToken = generateAccessToken(user);
     const refreshToken = generateRefreshToken();
+    const tokenHash = hashRefreshToken(refreshToken);
 
-    await saveRefreshToken(user.user_id, refreshToken);
+    const refreshDays = Number(process.env.JWT_REFRESH_DAYS || 7);
+
+    // Save refresh token within the same transaction.
+    await client.query(
+      `INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
+       VALUES ($1, $2, NOW() + ($3 * INTERVAL '1 day'))`,
+      [user.user_id, tokenHash, refreshDays]
+    );
+
+    await client.query("COMMIT");
 
     return res.status(200).json({
       success: true,
@@ -201,14 +329,21 @@ const login = async (req, res) => {
       accessToken,
       refreshToken,
     });
-
   } catch (error) {
+    if (client) {
+      await client.query("ROLLBACK").catch(() => {});
+    }
+
     console.error("Login error:", error.message);
 
     return res.status(500).json({
       success: false,
-      message: "Login failed.",
+      message: "Login failed. Please try again later.",
     });
+  } finally {
+    if (client) {
+      client.release();
+    }
   }
 };
 
@@ -217,7 +352,7 @@ const refresh = async (req, res) => {
   const client = await pool.connect();
 
   try {
-    const { refreshToken } = req.body;
+    const { refreshToken } = req.body || {};
 
     if (!refreshToken || typeof refreshToken !== "string") {
       return res.status(400).json({
@@ -264,7 +399,6 @@ const refresh = async (req, res) => {
       });
     }
 
-    // Revoke old token
     await client.query(
       `UPDATE refresh_tokens
        SET revoked_at = NOW()
@@ -272,7 +406,6 @@ const refresh = async (req, res) => {
       [user.refresh_token_id]
     );
 
-    // Create replacement token
     const newRefreshToken = generateRefreshToken();
     const newTokenHash = hashRefreshToken(newRefreshToken);
     const refreshDays = Number(process.env.JWT_REFRESH_DAYS || 7);
@@ -293,9 +426,8 @@ const refresh = async (req, res) => {
       accessToken,
       refreshToken: newRefreshToken,
     });
-
   } catch (error) {
-    await client.query("ROLLBACK");
+    await client.query("ROLLBACK").catch(() => {});
 
     console.error("Refresh token error:", error.message);
 
@@ -303,7 +435,6 @@ const refresh = async (req, res) => {
       success: false,
       message: "Could not refresh token.",
     });
-
   } finally {
     client.release();
   }
@@ -312,7 +443,7 @@ const refresh = async (req, res) => {
 // USER LOGOUT
 const logout = async (req, res) => {
   try {
-    const { refreshToken } = req.body;
+    const { refreshToken } = req.body || {};
 
     if (!refreshToken || typeof refreshToken !== "string") {
       return res.status(400).json({
@@ -333,11 +464,11 @@ const logout = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: result.rowCount > 0
-        ? "Logout successful."
-        : "Token was already invalidated.",
+      message:
+        result.rowCount > 0
+          ? "Logout successful."
+          : "Token was already invalidated.",
     });
-
   } catch (error) {
     console.error("Logout error:", error.message);
 
@@ -370,13 +501,9 @@ const getProfile = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      user: getSafeUser({
-        ...result.rows[0],
-        role_name: result.rows[0].role_name,
-      }),
+      user: getSafeUser(result.rows[0]),
       profile_image_url: result.rows[0].profile_image_url,
     });
-
   } catch (error) {
     console.error("Profile error:", error.message);
 
