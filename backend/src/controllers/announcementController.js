@@ -6,6 +6,10 @@ const {
   validateAnnouncement,
 } = require("../validators/announcementValidator");
 
+const {
+  createNotificationsForUsers,
+} = require("../services/notificationService");
+
 // Helper: check whether a user is an Admin
 const isAdmin = (req) => req.user && req.user.role === "Admin";
 
@@ -16,6 +20,66 @@ const getAudience = (req) => {
   }
 
   return String(req.user.role).toLowerCase();
+};
+
+// Helper: send automatic notifications to the announcement audience
+const notifyAnnouncementAudience = async (announcement) => {
+  try {
+    if (!announcement || announcement.status !== "published") {
+      return;
+    }
+
+    // Do not notify users about announcements that are not yet published
+    if (
+      announcement.published_at &&
+      new Date(announcement.published_at) > new Date()
+    ) {
+      return;
+    }
+
+    // Do not notify users about expired announcements
+    if (
+      announcement.expires_at &&
+      new Date(announcement.expires_at) < new Date()
+    ) {
+      return;
+    }
+
+    let usersResult;
+
+    if (announcement.audience === "all") {
+      usersResult = await pool.query(
+        `SELECT user_id FROM users`
+      );
+    } else {
+      usersResult = await pool.query(
+        `SELECT user_id
+         FROM users
+         WHERE LOWER(role) = LOWER($1)`,
+        [announcement.audience]
+      );
+    }
+
+    const userIds = usersResult.rows.map((user) => user.user_id);
+
+    if (userIds.length === 0) {
+      return;
+    }
+
+    await createNotificationsForUsers(userIds, {
+      title: "New Campus Announcement",
+      message: announcement.title,
+      notificationType: "announcement",
+      relatedEntityType: "announcement",
+      relatedEntityId: announcement.announcement_id,
+    });
+  } catch (error) {
+    // Notification failure must not cancel the announcement operation
+    console.error(
+      "Announcement notification integration error:",
+      error.message
+    );
+  }
 };
 
 // CREATE ANNOUNCEMENT
@@ -43,20 +107,20 @@ const createAnnouncement = async (req, res) => {
 
     const result = await pool.query(
       `
-INSERT INTO announcements
-  (title, content, audience, status, published_at, expires_at, created_by)
-VALUES
-  ($1, $2, $3, $4,
-   COALESCE(
-     $5::timestamptz,
-     CASE
-       WHEN $4::varchar = 'published'::varchar THEN NOW()
-       ELSE NULL
-     END
-   ),
-   $6, $7)
-RETURNING *
-`,
+      INSERT INTO announcements
+        (title, content, audience, status, published_at, expires_at, created_by)
+      VALUES
+        ($1, $2, $3, $4,
+         COALESCE(
+           $5::timestamptz,
+           CASE
+             WHEN $4::varchar = 'published'::varchar THEN NOW()
+             ELSE NULL
+           END
+         ),
+         $6, $7)
+      RETURNING *
+      `,
       [
         title.trim(),
         content.trim(),
@@ -68,20 +132,24 @@ RETURNING *
       ]
     );
 
+    const announcement = result.rows[0];
+
+    // Automatically notify the intended audience after successful creation
+    await notifyAnnouncementAudience(announcement);
+
     return res.status(201).json({
       success: true,
       message: "Announcement created successfully",
-      data: result.rows[0],
+      data: announcement,
     });
   } catch (error) {
     console.error("Create announcement error:", {
-         message: error.message,
-    code: error.code,
-    detail: error.detail,
-    constraint: error.constraint,
-    table: error.table,
-
-    } );
+      message: error.message,
+      code: error.code,
+      detail: error.detail,
+      constraint: error.constraint,
+      table: error.table,
+    });
 
     if (error.code === "23503") {
       return res.status(400).json({
@@ -110,10 +178,12 @@ RETURNING *
 const getAllAnnouncements = async (req, res) => {
   try {
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+
     const limit = Math.min(
       Math.max(parseInt(req.query.limit, 10) || 10, 1),
       100
     );
+
     const offset = (page - 1) * limit;
 
     const values = [];
@@ -125,6 +195,7 @@ const getAllAnnouncements = async (req, res) => {
       conditions.push(
         `audience IN ('all', $${values.length + 1})`
       );
+
       values.push(audience);
 
       conditions.push("status = 'published'");
@@ -150,6 +221,7 @@ const getAllAnnouncements = async (req, res) => {
         `(title ILIKE $${values.length + 1}
           OR content ILIKE $${values.length + 1})`
       );
+
       values.push(`%${req.query.search}%`);
     }
 
@@ -289,6 +361,23 @@ const updateAnnouncement = async (req, res) => {
       });
     }
 
+    // Get the previous announcement before updating
+    const previousResult = await pool.query(
+      `SELECT *
+       FROM announcements
+       WHERE announcement_id = $1`,
+      [req.params.id]
+    );
+
+    if (previousResult.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Announcement not found",
+      });
+    }
+
+    const previousAnnouncement = previousResult.rows[0];
+
     const allowedFields = [
       "title",
       "content",
@@ -353,10 +442,22 @@ const updateAnnouncement = async (req, res) => {
       });
     }
 
+    const updatedAnnouncement = result.rows[0];
+
+    // Notify only when the announcement becomes published.
+    // This prevents duplicate notifications on ordinary edits.
+    const becamePublished =
+      previousAnnouncement.status !== "published" &&
+      updatedAnnouncement.status === "published";
+
+    if (becamePublished) {
+      await notifyAnnouncementAudience(updatedAnnouncement);
+    }
+
     return res.status(200).json({
       success: true,
       message: "Announcement updated successfully",
-      data: result.rows[0],
+      data: updatedAnnouncement,
     });
   } catch (error) {
     console.error("Update announcement error:", error);

@@ -1,5 +1,8 @@
 
 const pool = require("../config/database");
+const {
+  createNotification,
+} = require("../services/notificationService");
 
 const getAuthenticatedUserId = (req) => {
   return req.user?.user_id ?? req.user?.userId ?? req.user?.id;
@@ -74,7 +77,7 @@ const assignRequestToStaff = async (req, res) => {
       });
     }
 
-    // Prevent duplicate active assignments for the same request.
+    // Prevent duplicate assignments for the same request.
     const existingAssignment = await client.query(
       `SELECT assignment_id
        FROM request_assignments
@@ -133,6 +136,16 @@ const assignRequestToStaff = async (req, res) => {
     );
 
     await client.query("COMMIT");
+
+    // AUTOMATIC NOTIFICATION TO ASSIGNED STAFF
+    await createNotification({
+      userId: staff_id,
+      title: "New Service Request Assigned",
+      message: `You have been assigned service request #${request_id}.`,
+      notificationType: "service_request_assigned",
+      relatedEntityType: "service_request",
+      relatedEntityId: request_id,
+    });
 
     return res.status(201).json({
       success: true,
@@ -240,7 +253,8 @@ const updateAssignedRequestStatus = async (req, res) => {
           ra.assignment_id,
           ra.request_id,
           ra.staff_id,
-          sr.status
+          sr.status,
+          sr.user_id
        FROM request_assignments ra
        JOIN service_requests sr
          ON ra.request_id = sr.request_id
@@ -324,6 +338,19 @@ const updateAssignedRequestStatus = async (req, res) => {
     );
 
     await client.query("COMMIT");
+
+    // AUTOMATIC NOTIFICATION TO THE STUDENT
+    await createNotification({
+      userId: assignment.user_id,
+      title: "Service Request Status Updated",
+      message: `Your service request #${assignment.request_id} status has changed to ${status.replace(
+        "_",
+        " "
+      )}.`,
+      notificationType: "service_request_update",
+      relatedEntityType: "service_request",
+      relatedEntityId: assignment.request_id,
+    });
 
     return res.status(200).json({
       success: true,

@@ -1,8 +1,38 @@
 
 const pool = require("../config/database");
+const {
+  createNotificationsForUsers,
+} = require("../services/notificationService");
 
 const getAuthenticatedUserId = (req) =>
   req.user?.user_id ?? req.user?.userId ?? req.user?.id;
+
+
+// Send notifications to campus users
+const notifyCampusUsers = async (alert) => {
+  try {
+    const usersResult = await pool.query(
+      `SELECT u.user_id
+       FROM users u
+       JOIN roles r ON u.role_id = r.role_id
+       WHERE r.role_name IN ('Student', 'Staff', 'Guest')
+         AND u.account_status = 'active'`
+    );
+
+    const userIds = usersResult.rows.map((user) => user.user_id);
+
+    await createNotificationsForUsers(userIds, {
+      title: "Emergency Campus Alert",
+      message: `${alert.title}: ${alert.message}`,
+      notificationType: "emergency_alert",
+      relatedEntityType: "emergency_alert",
+      relatedEntityId: alert.alert_id,
+    });
+  } catch (error) {
+    console.error("Emergency notification error:", error.message);
+  }
+};
+
 
 // View active emergency alerts
 const getEmergencyAlerts = async (req, res) => {
@@ -38,10 +68,18 @@ const getEmergencyAlerts = async (req, res) => {
   }
 };
 
+
 // Admin: Create emergency alert
 const createEmergencyAlert = async (req, res) => {
   try {
     const userId = getAuthenticatedUserId(req);
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authenticated Admin ID is missing.",
+      });
+    }
 
     const {
       title,
@@ -69,10 +107,21 @@ const createEmergencyAlert = async (req, res) => {
       ]
     );
 
+    const alert = result.rows[0];
+
+    // Notify campus users when the alert is created as active.
+    if (
+      alert.status === "active" &&
+      (!alert.starts_at || new Date(alert.starts_at) <= new Date()) &&
+      (!alert.expires_at || new Date(alert.expires_at) >= new Date())
+    ) {
+      await notifyCampusUsers(alert);
+    }
+
     return res.status(201).json({
       success: true,
       message: "Emergency alert created successfully.",
-      data: result.rows[0],
+      data: alert,
     });
   } catch (error) {
     console.error("Create emergency alert error:", error);
@@ -84,11 +133,28 @@ const createEmergencyAlert = async (req, res) => {
   }
 };
 
+
 // Admin: Update emergency alert status
 const updateEmergencyAlert = async (req, res) => {
   try {
     const { id } = req.params;
     const { status } = req.body;
+
+    const existingResult = await pool.query(
+      `SELECT *
+       FROM emergency_alerts
+       WHERE alert_id = $1`,
+      [id]
+    );
+
+    if (existingResult.rowCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Emergency alert not found.",
+      });
+    }
+
+    const previousAlert = existingResult.rows[0];
 
     const result = await pool.query(
       `UPDATE emergency_alerts
@@ -98,17 +164,24 @@ const updateEmergencyAlert = async (req, res) => {
       [status, id]
     );
 
-    if (result.rowCount === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Emergency alert not found.",
-      });
+    const updatedAlert = result.rows[0];
+
+    // Notify users only when the alert changes from non-active to active.
+    if (
+      previousAlert.status !== "active" &&
+      updatedAlert.status === "active" &&
+      (!updatedAlert.starts_at ||
+        new Date(updatedAlert.starts_at) <= new Date()) &&
+      (!updatedAlert.expires_at ||
+        new Date(updatedAlert.expires_at) >= new Date())
+    ) {
+      await notifyCampusUsers(updatedAlert);
     }
 
     return res.status(200).json({
       success: true,
       message: "Emergency alert updated successfully.",
-      data: result.rows[0],
+      data: updatedAlert,
     });
   } catch (error) {
     console.error("Update emergency alert error:", error);
@@ -119,6 +192,7 @@ const updateEmergencyAlert = async (req, res) => {
     });
   }
 };
+
 
 // Admin: Delete emergency alert
 const deleteEmergencyAlert = async (req, res) => {
@@ -152,6 +226,7 @@ const deleteEmergencyAlert = async (req, res) => {
     });
   }
 };
+
 
 module.exports = {
   getEmergencyAlerts,

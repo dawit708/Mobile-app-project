@@ -6,9 +6,53 @@ const {
   validateEvent,
 } = require("../validators/eventValidator");
 
+const {
+  createNotification,
+  createNotificationsForUsers,
+} = require("../services/notificationService");
+
 // Check whether the logged-in user is an Admin
 const isAdmin = (req) => {
   return req.user && req.user.role === "Admin";
+};
+
+// Automatically notify users when an event is published
+const notifyEventAudience = async (event) => {
+  try {
+    if (!event || event.status !== "published") {
+      return;
+    }
+
+    // Do not notify users about events that have already ended
+    if (event.end_date && new Date(event.end_date) < new Date()) {
+      return;
+    }
+
+    // Your events table does not currently contain an audience column.
+    // Notify registered Student, Staff, and Guest accounts.
+    const usersResult = await pool.query(
+      `SELECT user_id
+       FROM users
+       WHERE LOWER(role) IN ('student', 'staff', 'guest')`
+    );
+
+    const userIds = usersResult.rows.map((user) => user.user_id);
+
+    if (userIds.length === 0) {
+      return;
+    }
+
+    await createNotificationsForUsers(userIds, {
+      title: "New Campus Event",
+      message: `A new event has been published: ${event.title}`,
+      notificationType: "event",
+      relatedEntityType: "event",
+      relatedEntityId: event.event_id,
+    });
+  } catch (error) {
+    // Notification failure must not cancel the event operation
+    console.error("Event notification error:", error.message);
+  }
 };
 
 // CREATE EVENT
@@ -68,10 +112,15 @@ const createEvent = async (req, res) => {
       ]
     );
 
+    const event = result.rows[0];
+
+    // Automatically notify users if the new event is published
+    await notifyEventAudience(event);
+
     return res.status(201).json({
       success: true,
       message: "Event created successfully",
-      data: result.rows[0],
+      data: event,
     });
   } catch (error) {
     console.error("Create event error:", {
@@ -252,6 +301,23 @@ const updateEvent = async (req, res) => {
       });
     }
 
+    // Get the previous event before updating
+    const previousResult = await pool.query(
+      `SELECT *
+       FROM events
+       WHERE event_id = $1`,
+      [req.params.id]
+    );
+
+    if (previousResult.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found",
+      });
+    }
+
+    const previousEvent = previousResult.rows[0];
+
     const allowedFields = [
       "title",
       "description",
@@ -272,8 +338,13 @@ const updateEvent = async (req, res) => {
         let value = req.body[field];
 
         if (
-          ["description", "location", "image_url",
-            "registration_deadline", "capacity"].includes(field) &&
+          [
+            "description",
+            "location",
+            "image_url",
+            "registration_deadline",
+            "capacity",
+          ].includes(field) &&
           value === ""
         ) {
           value = null;
@@ -314,10 +385,21 @@ const updateEvent = async (req, res) => {
       });
     }
 
+    const updatedEvent = result.rows[0];
+
+    // Notify users only when the event changes to published
+    const becamePublished =
+      previousEvent.status !== "published" &&
+      updatedEvent.status === "published";
+
+    if (becamePublished) {
+      await notifyEventAudience(updatedEvent);
+    }
+
     return res.status(200).json({
       success: true,
       message: "Event updated successfully",
-      data: result.rows[0],
+      data: updatedEvent,
     });
   } catch (error) {
     console.error("Update event error:", {
@@ -525,13 +607,27 @@ const registerForEvent = async (req, res) => {
 
     await client.query("COMMIT");
 
+    // Send a confirmation notification after the registration is committed
+    await createNotification({
+      userId: req.user.userId,
+      title: "Event Registration Successful",
+      message: `You have successfully registered for ${event.title}.`,
+      notificationType: "event_registration",
+      relatedEntityType: "event",
+      relatedEntityId: event.event_id,
+    });
+
     return res.status(201).json({
       success: true,
       message: "Event registration successful",
       data: registrationResult.rows[0],
     });
   } catch (error) {
-    await client.query("ROLLBACK");
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      console.error("Registration rollback error:", rollbackError.message);
+    }
 
     console.error("Event registration error:", {
       message: error.message,

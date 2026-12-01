@@ -18,6 +18,10 @@ const requestAssignmentRoutes = require("./routes/requestAssignmentRoutes");
 const feedbackRoutes = require("./routes/feedbackRoutes");
 const emergencyAlertRoutes = require("./routes/emergencyAlertRoutes");
 const emergencyContactRoutes = require("./routes/emergencyContactRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
+const attachmentRoutes = require("./routes/attachmentRoutes");
+const deviceTokenRoutes = require("./routes/deviceTokenRoutes");
+const path = require("path");
 const app = express();
 app.use(
   helmet({
@@ -50,6 +54,10 @@ app.use("/api/request-assignments", requestAssignmentRoutes);
 app.use("/api/feedback", feedbackRoutes);
 app.use("/api/emergency-alerts", emergencyAlertRoutes);
 app.use("/api/emergency-contacts", emergencyContactRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/attachments", attachmentRoutes);
+app.use("/uploads", express.static(path.join(__dirname, "../uploads"))); // Serve uploaded files
+app.use("/api/device-tokens", deviceTokenRoutes);
 // Swagger UI
 app.use(
   "/api-docs",

@@ -1,8 +1,12 @@
 
 const pool = require("../config/database");
+const {
+  createNotification,
+} = require("../services/notificationService");
 
 const getAuthenticatedUserId = (req) =>
   req.user?.user_id ?? req.user?.userId ?? req.user?.id;
+
 
 // Student: Submit feedback
 const createFeedback = async (req, res) => {
@@ -46,6 +50,7 @@ const createFeedback = async (req, res) => {
   }
 };
 
+
 // Student: View own feedback
 const getMyFeedback = async (req, res) => {
   try {
@@ -74,6 +79,7 @@ const getMyFeedback = async (req, res) => {
   }
 };
 
+
 // Admin: View all feedback
 const getAllFeedback = async (req, res) => {
   try {
@@ -101,6 +107,7 @@ const getAllFeedback = async (req, res) => {
     });
   }
 };
+
 
 // Admin: View feedback details
 const getFeedbackById = async (req, res) => {
@@ -139,6 +146,7 @@ const getFeedbackById = async (req, res) => {
   }
 };
 
+
 // Admin: Update feedback status and response
 const updateFeedbackStatus = async (req, res) => {
   try {
@@ -147,7 +155,7 @@ const updateFeedbackStatus = async (req, res) => {
     const { status, admin_response } = req.body;
 
     const existingFeedback = await pool.query(
-      `SELECT feedback_id
+      `SELECT feedback_id, user_id, subject
        FROM feedback
        WHERE feedback_id = $1`,
       [id]
@@ -160,9 +168,18 @@ const updateFeedbackStatus = async (req, res) => {
       });
     }
 
+    const feedback = existingFeedback.rows[0];
+
     let result;
 
     if (status === "responded") {
+      if (!admin_response || !admin_response.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Admin response is required.",
+        });
+      }
+
       result = await pool.query(
         `UPDATE feedback
          SET status = $1,
@@ -173,6 +190,16 @@ const updateFeedbackStatus = async (req, res) => {
          RETURNING *`,
         [status, admin_response.trim(), adminId, id]
       );
+
+      // AUTOMATIC NOTIFICATION TO THE STUDENT
+      await createNotification({
+        userId: feedback.user_id,
+        title: "Your Feedback Has Been Answered",
+        message: `The Admin has responded to your feedback: ${feedback.subject}.`,
+        notificationType: "feedback_response",
+        relatedEntityType: "feedback",
+        relatedEntityId: feedback.feedback_id,
+      });
     } else {
       result = await pool.query(
         `UPDATE feedback
@@ -197,6 +224,7 @@ const updateFeedbackStatus = async (req, res) => {
     });
   }
 };
+
 
 module.exports = {
   createFeedback,
