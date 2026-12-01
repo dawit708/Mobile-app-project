@@ -340,9 +340,6 @@ CREATE TABLE request_assignments (
     )
 );
 
--- ============================================================
--- SECTION 14: REQUEST STATUS HISTORY
--- ============================================================
 
 CREATE TABLE request_status_history (
     history_id BIGSERIAL PRIMARY KEY,
