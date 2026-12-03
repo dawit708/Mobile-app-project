@@ -1,42 +1,42 @@
 
 import React from "react";
-import {
-  createBottomTabNavigator,
-} from "@react-navigation/bottom-tabs";
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import {
   Pressable,
   Text,
-  View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import DashboardScreen from "../screens/shared/DashboardScreen";
 import ProfileScreen from "../screens/shared/ProfileScreen";
+import PersonalInformationScreen from "../screens/shared/PersonalInformationScreen";
 
 import { COLORS } from "../theme/colors";
+import { RoleStackParamList } from "../types/navigation.types";
 
 const Tab = createBottomTabNavigator();
+const Stack = createNativeStackNavigator<RoleStackParamList>();
 
 interface RoleTabNavigatorProps {
   role: string;
 }
 
-const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
-  role,
-}) => {
+interface RoleTabsProps {
+  role: string;
+}
+
+const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
   return (
     <Tab.Navigator
       screenOptions={({ navigation }) => ({
         headerStyle: {
           backgroundColor: COLORS.primary,
         },
-
         headerTintColor: COLORS.white,
-
         headerTitleStyle: {
           fontWeight: "700",
         },
-
         headerRight: () => (
           <Pressable
             onPress={() => {
@@ -54,7 +54,6 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
               size={19}
               color={COLORS.white}
             />
-
             <Text
               style={{
                 color: COLORS.white,
@@ -66,10 +65,8 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
             </Text>
           </Pressable>
         ),
-
         tabBarActiveTintColor: COLORS.primary,
         tabBarInactiveTintColor: COLORS.secondary,
-
         tabBarStyle: {
           height: 62,
           paddingBottom: 8,
@@ -111,6 +108,38 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
         {() => <ProfileScreen role={role} />}
       </Tab.Screen>
     </Tab.Navigator>
+  );
+};
+
+const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({ role }) => {
+  return (
+    <Stack.Navigator
+      initialRouteName="RoleTabs"
+      screenOptions={{
+        headerShown: false,
+      }}
+    >
+      <Stack.Screen name="RoleTabs">
+        {() => <RoleTabs role={role} />}
+      </Stack.Screen>
+
+      <Stack.Screen
+        name="PersonalInformation"
+        component={PersonalInformationScreen}
+        options={{
+          headerShown: true,
+          title: "Personal Information",
+          headerStyle: {
+            backgroundColor: COLORS.white,
+          },
+          headerTintColor: COLORS.primary,
+          headerTitleStyle: {
+            fontWeight: "700",
+          },
+          headerShadowVisible: false,
+        }}
+      />
+    </Stack.Navigator>
   );
 };
 

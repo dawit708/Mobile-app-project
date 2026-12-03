@@ -11,18 +11,24 @@ import {
   Pressable,
   View,
 } from "react-native";
+
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
+import { useDispatch } from "react-redux";
 import axios from "axios";
 
 import authApi from "../../api/authApi";
 import tokenService from "../../services/tokenService";
+
+import { loginSuccess } from "../../store/slices/authSlice";
 import { UserRole } from "../../types/auth.types";
+
 import { COLORS } from "../../theme/colors";
 import { SPACING } from "../../theme/spacing";
 
 export default function LoginScreen() {
   const navigation = useNavigation<any>();
+  const dispatch = useDispatch<any>();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -46,11 +52,13 @@ export default function LoginScreen() {
     try {
       setLoading(true);
 
+      // 1. Send login request to backend
       const response = await authApi.login({
         email: email.trim().toLowerCase(),
         password,
       });
 
+      // 2. Validate backend response
       if (
         !response.success ||
         !response.accessToken ||
@@ -75,23 +83,49 @@ export default function LoginScreen() {
         return;
       }
 
+      // 3. Save tokens locally
       await tokenService.saveTokens(
         response.accessToken,
         response.refreshToken
       );
 
+      // 4. IMPORTANT: Save user and tokens in Redux
+      dispatch(
+        loginSuccess({
+          user: response.user,
+          accessToken: response.accessToken,
+          refreshToken: response.refreshToken,
+        })
+      );
+
+      console.log("LOGIN SUCCESS - REDUX UPDATED", {
+        hasUser: Boolean(response.user),
+        hasAccessToken: Boolean(response.accessToken),
+        role: response.user.role,
+      });
+
+      // 5. Navigate to the correct role dashboard
       const rootNavigation = navigation.getParent();
 
-      rootNavigation?.reset({
+      if (!rootNavigation) {
+        throw new Error("Root navigation was not found.");
+      }
+
+      rootNavigation.reset({
         index: 0,
         routes: [{ name: roleRoutes[role] }],
       });
+
     } catch (err) {
+      console.error("LOGIN ERROR:", err);
+
       if (axios.isAxiosError(err)) {
         setError(
           err.response?.data?.message ||
             "Unable to connect to the server. Please check your connection."
         );
+      } else if (err instanceof Error) {
+        setError(err.message);
       } else {
         setError("Something went wrong. Please try again.");
       }
@@ -112,11 +146,19 @@ export default function LoginScreen() {
       >
         <View style={styles.header}>
           <View style={styles.logoContainer}>
-            <Ionicons name="school-outline" size={38} color="#FFFFFF" />
+            <Ionicons
+              name="school-outline"
+              size={38}
+              color="#FFFFFF"
+            />
           </View>
 
           <Text style={styles.brand}>INJIBARA UNIVERSITY</Text>
-          <Text style={styles.headerTitle}>Campus Life & Services</Text>
+
+          <Text style={styles.headerTitle}>
+            Campus Life & Services
+          </Text>
+
           <Text style={styles.headerSubtitle}>
             Sign in to access your university account
           </Text>
@@ -190,7 +232,11 @@ export default function LoginScreen() {
               }
             >
               <Ionicons
-                name={showPassword ? "eye-off-outline" : "eye-outline"}
+                name={
+                  showPassword
+                    ? "eye-off-outline"
+                    : "eye-outline"
+                }
                 size={21}
                 color={COLORS.textSecondary}
               />
@@ -198,7 +244,10 @@ export default function LoginScreen() {
           </View>
 
           <Pressable
-            style={[styles.loginButton, loading && styles.disabledButton]}
+            style={[
+              styles.loginButton,
+              loading && styles.disabledButton,
+            ]}
             onPress={handleLogin}
             disabled={loading}
           >
@@ -206,7 +255,9 @@ export default function LoginScreen() {
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <>
-                <Text style={styles.loginButtonText}>Sign In</Text>
+                <Text style={styles.loginButtonText}>
+                  Sign In
+                </Text>
                 <Ionicons
                   name="arrow-forward"
                   size={20}
@@ -225,7 +276,9 @@ export default function LoginScreen() {
               onPress={() => navigation.navigate("Register")}
               disabled={loading}
             >
-              <Text style={styles.registerLink}> Register</Text>
+              <Text style={styles.registerLink}>
+                {" "}Register
+              </Text>
             </Pressable>
           </View>
 
@@ -235,9 +288,10 @@ export default function LoginScreen() {
               size={19}
               color={COLORS.primary}
             />
+
             <Text style={styles.securityText}>
-              Secure access for students, staff, administrators and
-              authorized guests.
+              Secure access for students, staff, administrators
+              and authorized guests.
             </Text>
           </View>
 

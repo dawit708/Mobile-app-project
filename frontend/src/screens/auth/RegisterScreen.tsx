@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -16,7 +16,11 @@ import CountryPicker, {
   Country,
   CountryCode,
 } from "react-native-country-picker-modal";
-import { parsePhoneNumberFromString } from "libphonenumber-js";
+import {
+  parsePhoneNumberFromString,
+  isSupportedCountry,
+  CountryCode as PhoneCountryCode,
+} from "libphonenumber-js";
 import axios from "axios";
 
 import authApi from "../../api/authApi";
@@ -31,6 +35,7 @@ export default function RegisterScreen() {
   const [phoneNumber, setPhoneNumber] = useState("");
 
   // Ethiopia is the default country.
+  // Use the picker's own CountryCode type for the UI state.
   const [countryCode, setCountryCode] = useState<CountryCode>("ET");
 
   const [password, setPassword] = useState("");
@@ -40,8 +45,25 @@ export default function RegisterScreen() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  // Keep the navigation timeout so it can be cleared on unmount.
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, []);
+
+  // Handle selected country safely.
   const handleCountrySelect = (country: Country) => {
-    setCountryCode(country.cca2);
+    const selectedCountryCode = country.cca2;
+
+    if (!isSupportedCountry(selectedCountryCode)) {
+      setError("Phone number validation is not supported for this country.");
+      return;
+    }
+
+    setCountryCode(selectedCountryCode);
     setError("");
   };
 
@@ -65,13 +87,11 @@ export default function RegisterScreen() {
     if (phoneNumber.trim()) {
       const parsedPhone = parsePhoneNumberFromString(
         phoneNumber.trim(),
-        countryCode
+        countryCode as PhoneCountryCode
       );
 
       if (!parsedPhone || !parsedPhone.isValid()) {
-        setError(
-          "Please enter a valid phone number for the selected country."
-        );
+        setError("Please enter a valid phone number for the selected country.");
         return;
       }
 
@@ -108,7 +128,7 @@ export default function RegisterScreen() {
         "Your student account has been created successfully. Please sign in."
       );
 
-      setTimeout(() => {
+      timeoutRef.current = setTimeout(() => {
         navigation.navigate("Login");
       }, 1200);
     } catch (err) {
@@ -141,7 +161,9 @@ export default function RegisterScreen() {
           </View>
 
           <Text style={styles.brand}>INJIBARA UNIVERSITY</Text>
+
           <Text style={styles.headerTitle}>Create Your Account</Text>
+
           <Text style={styles.headerSubtitle}>
             Join the Campus Life & Services community.
           </Text>
@@ -220,16 +242,17 @@ export default function RegisterScreen() {
           <Text style={styles.label}>Phone Number</Text>
 
           <View style={styles.phoneInputContainer}>
-            <CountryPicker
-              countryCode={countryCode}
-              withFilter
-              withFlag
-              withEmoji
-              withCallingCodeButton
-              withAlphaFilter
-              onSelect={handleCountrySelect}
-              disabled={loading}
-            />
+            <View pointerEvents={loading ? "none" : "auto"}>
+              <CountryPicker
+                countryCode={countryCode}
+                withFilter
+                withFlag
+                withEmoji
+                withCallingCodeButton
+                withAlphaFilter
+                onSelect={handleCountrySelect}
+              />
+            </View>
 
             <View style={styles.phoneDivider} />
 
@@ -317,20 +340,14 @@ export default function RegisterScreen() {
                   Create Student Account
                 </Text>
 
-                <Ionicons
-                  name="arrow-forward"
-                  size={20}
-                  color="#FFFFFF"
-                />
+                <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
               </>
             )}
           </Pressable>
 
           {/* Login Link */}
           <View style={styles.loginRow}>
-            <Text style={styles.loginText}>
-              Already have an account?
-            </Text>
+            <Text style={styles.loginText}>Already have an account?</Text>
 
             <Pressable
               onPress={() => navigation.navigate("Login")}

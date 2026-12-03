@@ -9,9 +9,79 @@ const ALLOWED_STATUSES = ["active", "inactive", "suspended"];
 // Guest access is public and does not require a permanent account.
 const ALLOWED_ROLES = ["Student", "Staff", "Admin"];
 
-// Validate user ID (this implementation assumes user_id is an integer)
+// Validate user ID
 function validateUserId(id) {
   return Number.isInteger(Number(id)) && Number(id) > 0;
+}
+
+// Validate and build profile update fields
+function buildProfileUpdateFields(body) {
+  const { full_name, email, phone_number } = body;
+
+  if (
+    full_name === undefined &&
+    email === undefined &&
+    phone_number === undefined
+  ) {
+    return {
+      error: "Provide at least one field to update.",
+    };
+  }
+
+  const fields = [];
+  const values = [];
+
+  if (full_name !== undefined) {
+    if (
+      typeof full_name !== "string" ||
+      full_name.trim().length < 2 ||
+      full_name.trim().length > 100
+    ) {
+      return {
+        error: "Full name must be between 2 and 100 characters.",
+      };
+    }
+
+    values.push(full_name.trim());
+    fields.push(`full_name = $${values.length}`);
+  }
+
+  if (email !== undefined) {
+    if (typeof email !== "string") {
+      return { error: "Email must be a string." };
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(normalizedEmail)) {
+      return {
+        error: "Please provide a valid email address.",
+      };
+    }
+
+    values.push(normalizedEmail);
+    fields.push(`email = $${values.length}`);
+  }
+
+  if (phone_number !== undefined) {
+    if (
+      phone_number !== null &&
+      typeof phone_number !== "string"
+    ) {
+      return {
+        error: "Phone number must be a string or null.",
+      };
+    }
+
+    values.push(
+      phone_number === null ? null : phone_number.trim()
+    );
+
+    fields.push(`phone_number = $${values.length}`);
+  }
+
+  return { fields, values };
 }
 
 // 1. CREATE STAFF ACCOUNT
@@ -26,9 +96,11 @@ const createStaff = async (req, res) => {
       });
     }
 
-    if (typeof full_name !== "string" ||
-        typeof email !== "string" ||
-        typeof password !== "string") {
+    if (
+      typeof full_name !== "string" ||
+      typeof email !== "string" ||
+      typeof password !== "string"
+    ) {
       return res.status(400).json({
         success: false,
         message: "Invalid input types.",
@@ -72,7 +144,6 @@ const createStaff = async (req, res) => {
       });
     }
 
-    // Check whether email already exists
     const existingUser = await pool.query(
       "SELECT user_id FROM users WHERE LOWER(email) = $1",
       [normalizedEmail]
@@ -85,7 +156,6 @@ const createStaff = async (req, res) => {
       });
     }
 
-    // Get Staff role
     const roleResult = await pool.query(
       "SELECT role_id FROM roles WHERE role_name = $1",
       ["Staff"]
@@ -98,10 +168,8 @@ const createStaff = async (req, res) => {
       });
     }
 
-    // Hash password
     const passwordHash = await bcrypt.hash(password, 12);
 
-    // Insert Staff account
     const result = await pool.query(
       `INSERT INTO users
        (role_id, full_name, email, password_hash, phone_number, account_status)
@@ -143,12 +211,13 @@ const createStaff = async (req, res) => {
 const getAllUsers = async (req, res) => {
   try {
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+
     const limit = Math.min(
       Math.max(parseInt(req.query.limit, 10) || 10, 1),
       100
     );
-    const offset = (page - 1) * limit;
 
+    const offset = (page - 1) * limit;
     const { search, role, status } = req.query;
 
     if (status && !ALLOWED_STATUSES.includes(status)) {
@@ -163,6 +232,7 @@ const getAllUsers = async (req, res) => {
 
     if (search) {
       values.push(`%${search.trim()}%`);
+
       conditions.push(
         `(u.full_name ILIKE $${values.length}
           OR u.email ILIKE $${values.length})`
@@ -283,11 +353,10 @@ const getUserById = async (req, res) => {
   }
 };
 
-// 4. UPDATE USER INFORMATION
+// 4. ADMIN: UPDATE USER INFORMATION
 const updateUser = async (req, res) => {
   try {
     const { id } = req.params;
-    const { full_name, email, phone_number } = req.body;
 
     if (!validateUserId(id)) {
       return res.status(400).json({
@@ -296,78 +365,20 @@ const updateUser = async (req, res) => {
       });
     }
 
-    if (
-      full_name === undefined &&
-      email === undefined &&
-      phone_number === undefined
-    ) {
+    const update = buildProfileUpdateFields(req.body);
+
+    if (update.error) {
       return res.status(400).json({
         success: false,
-        message: "Provide at least one field to update.",
+        message: update.error,
       });
     }
 
-    const fields = [];
-    const values = [];
-
-    if (full_name !== undefined) {
-      if (
-        typeof full_name !== "string" ||
-        full_name.trim().length < 2 ||
-        full_name.trim().length > 100
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Full name must be between 2 and 100 characters.",
-        });
-      }
-
-      values.push(full_name.trim());
-      fields.push(`full_name = $${values.length}`);
-    }
-
-    if (email !== undefined) {
-      if (typeof email !== "string") {
-        return res.status(400).json({
-          success: false,
-          message: "Email must be a string.",
-        });
-      }
-
-      const normalizedEmail = email.trim().toLowerCase();
-      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-      if (!emailPattern.test(normalizedEmail)) {
-        return res.status(400).json({
-          success: false,
-          message: "Please provide a valid email address.",
-        });
-      }
-
-      values.push(normalizedEmail);
-      fields.push(`email = $${values.length}`);
-    }
-
-    if (phone_number !== undefined) {
-      if (
-        phone_number !== null &&
-        typeof phone_number !== "string"
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Phone number must be a string or null.",
-        });
-      }
-
-      values.push(phone_number === null ? null : phone_number.trim());
-      fields.push(`phone_number = $${values.length}`);
-    }
-
-    values.push(Number(id));
+    const values = [...update.values, Number(id)];
 
     const result = await pool.query(
       `UPDATE users
-       SET ${fields.join(", ")}, updated_at = NOW()
+       SET ${update.fields.join(", ")}, updated_at = NOW()
        WHERE user_id = $${values.length}
        RETURNING user_id, full_name, email, phone_number,
                  account_status, created_at, updated_at`,
@@ -403,7 +414,68 @@ const updateUser = async (req, res) => {
   }
 };
 
-// 5. CHANGE ACCOUNT STATUS
+// 5. USER: UPDATE OWN PROFILE
+const updateMyProfile = async (req, res) => {
+  try {
+    const userId = req.user?.userId;
+
+    if (!validateUserId(userId)) {
+      return res.status(401).json({
+        success: false,
+        message: "Authenticated user ID not found.",
+      });
+    }
+
+    const update = buildProfileUpdateFields(req.body);
+
+    if (update.error) {
+      return res.status(400).json({
+        success: false,
+        message: update.error,
+      });
+    }
+
+    const values = [...update.values, Number(userId)];
+
+    const result = await pool.query(
+      `UPDATE users
+       SET ${update.fields.join(", ")}, updated_at = NOW()
+       WHERE user_id = $${values.length}
+       RETURNING user_id, full_name, email, phone_number,
+                 account_status, created_at, updated_at`,
+      values
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Your profile was updated successfully.",
+      data: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Update my profile error:", error.message);
+
+    if (error.code === "23505") {
+      return res.status(409).json({
+        success: false,
+        message: "Email address already exists.",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update your profile.",
+    });
+  }
+};
+
+// 6. CHANGE ACCOUNT STATUS
 const updateUserStatus = async (req, res) => {
   const client = await pool.connect();
 
@@ -425,8 +497,10 @@ const updateUserStatus = async (req, res) => {
       });
     }
 
-    if (Number(id) === Number(req.user.userId) &&
-        account_status !== "active") {
+    if (
+      Number(id) === Number(req.user.userId) &&
+      account_status !== "active"
+    ) {
       return res.status(400).json({
         success: false,
         message: "You cannot deactivate or suspend your own account.",
@@ -455,7 +529,6 @@ const updateUserStatus = async (req, res) => {
 
     const target = targetResult.rows[0];
 
-    // Prevent removal of the last active Admin
     if (
       target.role_name === "Admin" &&
       target.account_status === "active" &&
@@ -517,7 +590,7 @@ const updateUserStatus = async (req, res) => {
   }
 };
 
-// 6. CHANGE USER ROLE
+// 7. CHANGE USER ROLE
 const updateUserRole = async (req, res) => {
   const client = await pool.connect();
 
@@ -568,7 +641,6 @@ const updateUserRole = async (req, res) => {
 
     const target = targetResult.rows[0];
 
-    // Prevent removal of the last active Admin
     if (
       target.role_name === "Admin" &&
       target.account_status === "active" &&
@@ -652,6 +724,7 @@ module.exports = {
   getAllUsers,
   getUserById,
   updateUser,
+  updateMyProfile,
   updateUserStatus,
   updateUserRole,
 };

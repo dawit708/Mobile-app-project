@@ -1,3 +1,4 @@
+
 export type RootStackParamList = {
   PublicTabs: undefined;
   Auth: undefined;
@@ -5,6 +6,7 @@ export type RootStackParamList = {
   Staff: undefined;
   Admin: undefined;
   Guest: undefined;
+  PersonalInformation: undefined;
 };
 
 export type AuthStackParamList = {
@@ -15,4 +17,9 @@ export type AuthStackParamList = {
 export type RoleTabParamList = {
   Home: undefined;
   Profile: undefined;
+};
+
+export type RoleStackParamList = {
+  RoleTabs: undefined;
+  PersonalInformation: undefined;
 };

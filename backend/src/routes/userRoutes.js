@@ -11,7 +11,7 @@ const authorizeRoles = require("../middleware/roleMiddleware");
  * @swagger
  * tags:
  *   name: User Management
- *   description: Admin user management operations
+ *   description: User profile and Admin user management operations
  */
 
 /**
@@ -87,7 +87,56 @@ const authorizeRoles = require("../middleware/roleMiddleware");
  *       409:
  *         description: Email already exists
  */
-router.post("/staff", authenticateToken, authorizeRoles("Admin"), userController.createStaff);
+router.post(
+  "/staff",
+  authenticateToken,
+  authorizeRoles("Admin"),
+  userController.createStaff
+);
+
+/**
+ * @swagger
+ * /api/users/me:
+ *   put:
+ *     summary: Update my own profile
+ *     description: Allows an authenticated user to update their own name, email and phone number.
+ *     tags: [User Management]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               full_name:
+ *                 type: string
+ *                 example: Updated Campus User
+ *               email:
+ *                 type: string
+ *                 example: updated@example.com
+ *               phone_number:
+ *                 type: string
+ *                 nullable: true
+ *                 example: "0912345678"
+ *     responses:
+ *       200:
+ *         description: Your profile was updated successfully
+ *       400:
+ *         description: Invalid input
+ *       401:
+ *         description: Authentication required
+ *       404:
+ *         description: User not found
+ *       409:
+ *         description: Email already exists
+ */
+router.put(
+  "/me",
+  authenticateToken,
+  userController.updateMyProfile
+);
 
 /**
  * @swagger
@@ -135,7 +184,12 @@ router.post("/staff", authenticateToken, authorizeRoles("Admin"), userController
  *       403:
  *         description: Admin permission required
  */
-router.get("/", authenticateToken, authorizeRoles("Admin"), userController.getAllUsers);
+router.get(
+  "/",
+  authenticateToken,
+  authorizeRoles("Admin"),
+  userController.getAllUsers
+);
 
 /**
  * @swagger
@@ -164,7 +218,12 @@ router.get("/", authenticateToken, authorizeRoles("Admin"), userController.getAl
  *       404:
  *         description: User not found
  */
-router.get("/:id", authenticateToken, authorizeRoles("Admin"), userController.getUserById);
+router.get(
+  "/:id",
+  authenticateToken,
+  authorizeRoles("Admin"),
+  userController.getUserById
+);
 
 /**
  * @swagger
@@ -196,6 +255,7 @@ router.get("/:id", authenticateToken, authorizeRoles("Admin"), userController.ge
  *                 example: updated@example.com
  *               phone_number:
  *                 type: string
+ *                 nullable: true
  *                 example: "0912345678"
  *     responses:
  *       200:
@@ -211,7 +271,12 @@ router.get("/:id", authenticateToken, authorizeRoles("Admin"), userController.ge
  *       409:
  *         description: Email already exists
  */
-router.put("/:id", authenticateToken, authorizeRoles("Admin"), userController.updateUser);
+router.put(
+  "/:id",
+  authenticateToken,
+  authorizeRoles("Admin"),
+  userController.updateUser
+);
 
 /**
  * @swagger
@@ -253,7 +318,12 @@ router.put("/:id", authenticateToken, authorizeRoles("Admin"), userController.up
  *       404:
  *         description: User not found
  */
-router.patch("/:id/status", authenticateToken, authorizeRoles("Admin"), userController.updateUserStatus);
+router.patch(
+  "/:id/status",
+  authenticateToken,
+  authorizeRoles("Admin"),
+  userController.updateUserStatus
+);
 
 /**
  * @swagger
@@ -295,6 +365,11 @@ router.patch("/:id/status", authenticateToken, authorizeRoles("Admin"), userCont
  *       404:
  *         description: User not found
  */
-router.patch("/:id/role", authenticateToken, authorizeRoles("Admin"), userController.updateUserRole);
+router.patch(
+  "/:id/role",
+  authenticateToken,
+  authorizeRoles("Admin"),
+  userController.updateUserRole
+);
 
 module.exports = router;
