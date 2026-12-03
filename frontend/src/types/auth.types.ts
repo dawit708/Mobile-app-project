@@ -8,6 +8,7 @@ export interface AuthUser {
   phone_number: string | null;
   role: UserRole;
   account_status: string;
+  profile_image_url?: string | null;
 }
 
 export interface LoginRequest {

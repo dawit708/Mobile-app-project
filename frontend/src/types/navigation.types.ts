@@ -22,4 +22,8 @@ export type RoleTabParamList = {
 export type RoleStackParamList = {
   RoleTabs: undefined;
   PersonalInformation: undefined;
+  NotificationSettings: undefined;
+  LocationSettings: undefined;
+  GeneralSettings: undefined;
+  About: undefined;
 };

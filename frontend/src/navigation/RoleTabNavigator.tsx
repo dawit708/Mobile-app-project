@@ -1,21 +1,29 @@
 
 import React from "react";
+
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+
 import {
   Pressable,
   Text,
 } from "react-native";
+
 import { Ionicons } from "@expo/vector-icons";
 
 import DashboardScreen from "../screens/shared/DashboardScreen";
 import ProfileScreen from "../screens/shared/ProfileScreen";
 import PersonalInformationScreen from "../screens/shared/PersonalInformationScreen";
 
-import { COLORS } from "../theme/colors";
-import { RoleStackParamList } from "../types/navigation.types";
+import NotificationSettingsScreen from "../screens/shared/NotificationSettingsScreen";
+import LocationSettingsScreen from "../screens/shared/LocationSettingsScreen";
+import GeneralSettingsScreen from "../screens/shared/GeneralSettingsScreen";
+import AboutScreen from "../screens/shared/AboutScreen";
 
-const Tab = createBottomTabNavigator();
+import { RoleStackParamList, RoleTabParamList } from "../types/navigation.types";
+import { useTheme } from "../context/ThemeContext";
+
+const Tab = createBottomTabNavigator<RoleTabParamList>();
 const Stack = createNativeStackNavigator<RoleStackParamList>();
 
 interface RoleTabNavigatorProps {
@@ -27,16 +35,23 @@ interface RoleTabsProps {
 }
 
 const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
+  const { colors } = useTheme();
+
   return (
     <Tab.Navigator
       screenOptions={({ navigation }) => ({
         headerStyle: {
-          backgroundColor: COLORS.primary,
+          backgroundColor: colors.card,
         },
-        headerTintColor: COLORS.white,
+
+        headerTintColor: colors.text,
+
         headerTitleStyle: {
           fontWeight: "700",
         },
+
+        headerShadowVisible: false,
+
         headerRight: () => (
           <Pressable
             onPress={() => {
@@ -52,11 +67,12 @@ const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
             <Ionicons
               name="home-outline"
               size={19}
-              color={COLORS.white}
+              color={colors.primary}
             />
+
             <Text
               style={{
-                color: COLORS.white,
+                color: colors.primary,
                 fontSize: 12,
                 fontWeight: "600",
               }}
@@ -65,12 +81,20 @@ const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
             </Text>
           </Pressable>
         ),
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.secondary,
+
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.secondaryText,
+
         tabBarStyle: {
           height: 62,
           paddingBottom: 8,
           paddingTop: 5,
+          backgroundColor: colors.card,
+          borderTopColor: colors.border,
+        },
+
+        sceneStyle: {
+          backgroundColor: colors.background,
         },
       })}
     >
@@ -112,11 +136,16 @@ const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
 };
 
 const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({ role }) => {
+  const { colors } = useTheme();
+
   return (
     <Stack.Navigator
       initialRouteName="RoleTabs"
       screenOptions={{
         headerShown: false,
+        contentStyle: {
+          backgroundColor: colors.background,
+        },
       }}
     >
       <Stack.Screen name="RoleTabs">
@@ -129,11 +158,89 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({ role }) => {
         options={{
           headerShown: true,
           title: "Personal Information",
+          headerBackTitle: "Profile",
           headerStyle: {
-            backgroundColor: COLORS.white,
+            backgroundColor: colors.card,
           },
-          headerTintColor: COLORS.primary,
+          headerTintColor: colors.primary,
           headerTitleStyle: {
+            fontWeight: "700",
+            color: colors.text,
+          },
+          headerShadowVisible: false,
+        }}
+      />
+
+      <Stack.Screen
+        name="NotificationSettings"
+        component={NotificationSettingsScreen}
+        options={{
+          headerShown: true,
+          title: "Notifications",
+          headerBackTitle: "Profile",
+          headerStyle: {
+            backgroundColor: colors.card,
+          },
+          headerTintColor: colors.primary,
+          headerTitleStyle: {
+            color: colors.text,
+            fontWeight: "700",
+          },
+          headerShadowVisible: false,
+        }}
+      />
+
+      <Stack.Screen
+        name="LocationSettings"
+        component={LocationSettingsScreen}
+        options={{
+          headerShown: true,
+          title: "Location Settings",
+          headerBackTitle: "Profile",
+          headerStyle: {
+            backgroundColor: colors.card,
+          },
+          headerTintColor: colors.primary,
+          headerTitleStyle: {
+            color: colors.text,
+            fontWeight: "700",
+          },
+          headerShadowVisible: false,
+        }}
+      />
+
+      <Stack.Screen
+        name="GeneralSettings"
+        component={GeneralSettingsScreen}
+        options={{
+          headerShown: true,
+          title: "General Settings",
+          headerBackTitle: "Profile",
+          headerStyle: {
+            backgroundColor: colors.card,
+          },
+          headerTintColor: colors.primary,
+          headerTitleStyle: {
+            color: colors.text,
+            fontWeight: "700",
+          },
+          headerShadowVisible: false,
+        }}
+      />
+
+      <Stack.Screen
+        name="About"
+        component={AboutScreen}
+        options={{
+          headerShown: true,
+          title: "About Campus App",
+          headerBackTitle: "Profile",
+          headerStyle: {
+            backgroundColor: colors.card,
+          },
+          headerTintColor: colors.primary,
+          headerTitleStyle: {
+            color: colors.text,
             fontWeight: "700",
           },
           headerShadowVisible: false,
