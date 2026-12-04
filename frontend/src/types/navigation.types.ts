@@ -1,6 +1,15 @@
 
+import type { NavigatorScreenParams } from "@react-navigation/native";
+
+export type PublicTabParamList = {
+  Home: undefined;
+  Explore: undefined;
+  Services: undefined;
+  Account: undefined;
+};
+
 export type RootStackParamList = {
-  PublicTabs: undefined;
+  PublicTabs: NavigatorScreenParams<PublicTabParamList> | undefined;
   Auth: undefined;
   Student: undefined;
   Staff: undefined;
@@ -21,9 +30,22 @@ export type RoleTabParamList = {
 
 export type RoleStackParamList = {
   RoleTabs: undefined;
+
   PersonalInformation: undefined;
   NotificationSettings: undefined;
   LocationSettings: undefined;
   GeneralSettings: undefined;
   About: undefined;
+
+  Announcements: undefined;
+  AnnouncementDetails: {
+    announcementId: number;
+  };
+
+  Events: undefined;
+  EventDetails: {
+    eventId: number;
+  };
+
+  Clubs: undefined;
 };

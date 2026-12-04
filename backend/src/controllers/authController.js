@@ -31,17 +31,6 @@ const hashRefreshToken = (token) => {
   return crypto.createHash("sha256").update(token).digest("hex");
 };
 
-// Save refresh token in PostgreSQL
-const saveRefreshToken = async (userId, refreshToken) => {
-  const tokenHash = hashRefreshToken(refreshToken);
-
-  await pool.query(
-    `INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
-     VALUES ($1, $2, NOW() + ($3 * INTERVAL '1 day'))`,
-    [userId, tokenHash, Number(process.env.JWT_REFRESH_DAYS || 7)]
-  );
-};
-
 // Safe user information
 const getSafeUser = (user) => ({
   user_id: user.user_id,
@@ -50,6 +39,7 @@ const getSafeUser = (user) => ({
   phone_number: user.phone_number,
   role: user.role_name,
   account_status: user.account_status,
+  profile_image_url: user.profile_image_url ?? null,
 });
 
 // STUDENT REGISTRATION
@@ -124,7 +114,13 @@ const register = async (req, res) => {
       `INSERT INTO users
        (role_id, full_name, email, password_hash, phone_number)
        VALUES ($1, $2, $3, $4, $5)
-       RETURNING user_id, full_name, email, phone_number, account_status`,
+       RETURNING
+         user_id,
+         full_name,
+         email,
+         phone_number,
+         account_status,
+         profile_image_url`,
       [
         roleResult.rows[0].role_id,
         full_name.trim(),
@@ -181,14 +177,13 @@ const login = async (req, res) => {
 
     await client.query("BEGIN");
 
-    // Lock the user row to prevent simultaneous attempts
-    // from bypassing the failed-login counter.
     const result = await client.query(
       `SELECT
           u.user_id,
           u.full_name,
           u.email,
           u.phone_number,
+          u.profile_image_url,
           u.password_hash,
           u.account_status,
           u.failed_login_attempts,
@@ -212,7 +207,6 @@ const login = async (req, res) => {
 
     const user = result.rows[0];
 
-    // Check whether the account is currently locked.
     const isLocked =
       user.locked_until &&
       new Date(user.locked_until).getTime() > Date.now();
@@ -228,8 +222,6 @@ const login = async (req, res) => {
       });
     }
 
-    // If the previous lockout expired, reset the counter
-    // before processing the new attempt.
     const lockoutExpired =
       user.locked_until &&
       new Date(user.locked_until).getTime() <= Date.now();
@@ -238,7 +230,6 @@ const login = async (req, res) => {
       ? 0
       : Number(user.failed_login_attempts || 0);
 
-    // Compare submitted password with stored password hash.
     const passwordMatches = await bcrypt.compare(
       password,
       user.password_hash
@@ -286,7 +277,6 @@ const login = async (req, res) => {
       });
     }
 
-    // Check account status after password verification.
     if (user.account_status !== "active") {
       await client.query("ROLLBACK");
 
@@ -296,7 +286,6 @@ const login = async (req, res) => {
       });
     }
 
-    // Reset failed login information after successful login.
     await client.query(
       `UPDATE users
        SET failed_login_attempts = 0,
@@ -306,14 +295,12 @@ const login = async (req, res) => {
       [user.user_id]
     );
 
-    // Generate tokens.
     const accessToken = generateAccessToken(user);
     const refreshToken = generateRefreshToken();
     const tokenHash = hashRefreshToken(refreshToken);
 
     const refreshDays = Number(process.env.JWT_REFRESH_DAYS || 7);
 
-    // Save refresh token within the same transaction.
     await client.query(
       `INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
        VALUES ($1, $2, NOW() + ($3 * INTERVAL '1 day'))`,
@@ -366,9 +353,15 @@ const refresh = async (req, res) => {
     await client.query("BEGIN");
 
     const result = await client.query(
-      `SELECT rt.refresh_token_id, rt.user_id,
-              u.account_status, u.full_name, u.email,
-              u.phone_number, r.role_name
+      `SELECT
+          rt.refresh_token_id,
+          rt.user_id,
+          u.account_status,
+          u.full_name,
+          u.email,
+          u.phone_number,
+          u.profile_image_url,
+          r.role_name
        FROM refresh_tokens rt
        JOIN users u ON rt.user_id = u.user_id
        JOIN roles r ON u.role_id = r.role_id
@@ -483,12 +476,18 @@ const logout = async (req, res) => {
 const getProfile = async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT u.user_id, u.full_name, u.email,
-              u.phone_number, u.account_status,
-              u.profile_image_url, r.role_name
+      `SELECT
+         u.user_id,
+         u.full_name,
+         u.email,
+         u.phone_number,
+         u.account_status,
+         u.profile_image_url,
+         r.role_name
        FROM users u
        JOIN roles r ON u.role_id = r.role_id
-       WHERE u.user_id = $1`,
+       WHERE u.user_id = $1
+         AND u.deleted_at IS NULL`,
       [req.user.userId]
     );
 
@@ -502,7 +501,6 @@ const getProfile = async (req, res) => {
     return res.status(200).json({
       success: true,
       user: getSafeUser(result.rows[0]),
-      profile_image_url: result.rows[0].profile_image_url,
     });
   } catch (error) {
     console.error("Profile error:", error.message);

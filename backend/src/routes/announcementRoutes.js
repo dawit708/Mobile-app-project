@@ -4,7 +4,7 @@ const router = express.Router();
 
 const authenticateToken = require("../middleware/authMiddleware");
 const authorizeRoles = require("../middleware/roleMiddleware");
-
+const optionalAuthMiddleware = require("../middleware/optionalAuthMiddleware");
 const {
   createAnnouncement,
   getAllAnnouncements,
@@ -118,7 +118,7 @@ router.post(
  *       500:
  *         description: Failed to retrieve announcements
  */
-router.get("/", getAllAnnouncements);
+router.get("/", optionalAuthMiddleware, getAllAnnouncements);
 
 /**
  * @swagger
@@ -140,7 +140,7 @@ router.get("/", getAllAnnouncements);
  *       404:
  *         description: Announcement not found
  */
-router.get("/:id", getAnnouncementById);
+router.get("/:id", optionalAuthMiddleware, getAnnouncementById);
 
 /**
  * @swagger

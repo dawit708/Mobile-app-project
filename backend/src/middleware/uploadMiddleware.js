@@ -1,9 +1,13 @@
+
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
 
-const uploadDirectory = path.join(__dirname, "../../uploads");
+const uploadDirectory = path.join(
+  __dirname,
+  "../../uploads/profiles"
+);
 
 if (!fs.existsSync(uploadDirectory)) {
   fs.mkdirSync(uploadDirectory, { recursive: true });
@@ -16,33 +20,47 @@ const storage = multer.diskStorage({
 
   filename: (req, file, cb) => {
     const extension = path.extname(file.originalname).toLowerCase();
-    cb(null, `${crypto.randomUUID()}${extension}`);
+    const filename = `${crypto.randomUUID()}${extension}`;
+
+    cb(null, filename);
   },
 });
 
-const allowedTypes = [
+const allowedMimeTypes = [
   "image/jpeg",
   "image/png",
   "image/webp",
-  "application/pdf",
+];
+
+const allowedExtensions = [
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
 ];
 
 const fileFilter = (req, file, cb) => {
-  if (!allowedTypes.includes(file.mimetype)) {
-    return cb(
-      new Error("Only JPG, PNG, WEBP and PDF files are allowed.")
-    );
+  const extension = path.extname(file.originalname).toLowerCase();
+
+  if (
+    allowedMimeTypes.includes(file.mimetype) &&
+    allowedExtensions.includes(extension)
+  ) {
+    return cb(null, true);
   }
 
-  cb(null, true);
+  return cb(
+    new Error("Only JPEG, PNG, and WebP images are allowed.")
+  );
 };
 
-const upload = multer({
+const uploadProfilePhoto = multer({
   storage,
   fileFilter,
   limits: {
     fileSize: 5 * 1024 * 1024,
+    files: 1,
   },
 });
 
-module.exports = upload;
+module.exports = uploadProfilePhoto;

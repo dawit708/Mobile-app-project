@@ -1,8 +1,13 @@
 
 import React from "react";
 
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import {
+  createBottomTabNavigator,
+} from "@react-navigation/bottom-tabs";
+
+import {
+  createNativeStackNavigator,
+} from "@react-navigation/native-stack";
 
 import {
   Pressable,
@@ -13,25 +18,37 @@ import { Ionicons } from "@expo/vector-icons";
 
 import DashboardScreen from "../screens/shared/DashboardScreen";
 import ProfileScreen from "../screens/shared/ProfileScreen";
-import PersonalInformationScreen from "../screens/shared/PersonalInformationScreen";
 
+import PersonalInformationScreen from "../screens/shared/PersonalInformationScreen";
 import NotificationSettingsScreen from "../screens/shared/NotificationSettingsScreen";
 import LocationSettingsScreen from "../screens/shared/LocationSettingsScreen";
 import GeneralSettingsScreen from "../screens/shared/GeneralSettingsScreen";
 import AboutScreen from "../screens/shared/AboutScreen";
 
-import { RoleStackParamList, RoleTabParamList } from "../types/navigation.types";
+import AnnouncementsScreen from "../screens/student/AnnouncementsScreen";
+import AnnouncementDetailsScreen from "../screens/student/AnnouncementDetailsScreen";
+import EventsScreen from "../screens/student/EventsScreen";
+import EventDetailsScreen from "../screens/student/EventDetailsScreen";
+import ClubsScreen from "../screens/student/ClubsScreen";
+
+import {
+  RoleStackParamList,
+  RoleTabParamList,
+} from "../types/navigation.types";
+
+import type { UserRole } from "../types/auth.types";
+
 import { useTheme } from "../context/ThemeContext";
 
 const Tab = createBottomTabNavigator<RoleTabParamList>();
 const Stack = createNativeStackNavigator<RoleStackParamList>();
 
 interface RoleTabNavigatorProps {
-  role: string;
+  role: UserRole;
 }
 
 interface RoleTabsProps {
-  role: string;
+  role: UserRole;
 }
 
 const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
@@ -55,7 +72,10 @@ const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
         headerRight: () => (
           <Pressable
             onPress={() => {
-              navigation.getParent()?.navigate("PublicTabs" as never);
+              navigation
+                .getParent()
+                ?.getParent()
+                ?.navigate("PublicTabs" as never);
             }}
             style={{
               flexDirection: "row",
@@ -135,8 +155,23 @@ const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
   );
 };
 
-const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({ role }) => {
+const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
+  role,
+}) => {
   const { colors } = useTheme();
+
+  const screenOptions = {
+    headerShown: true,
+    headerStyle: {
+      backgroundColor: colors.card,
+    },
+    headerTintColor: colors.primary,
+    headerTitleStyle: {
+      fontWeight: "700" as const,
+      color: colors.text,
+    },
+    headerShadowVisible: false,
+  };
 
   return (
     <Stack.Navigator
@@ -156,18 +191,9 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({ role }) => {
         name="PersonalInformation"
         component={PersonalInformationScreen}
         options={{
-          headerShown: true,
+          ...screenOptions,
           title: "Personal Information",
           headerBackTitle: "Profile",
-          headerStyle: {
-            backgroundColor: colors.card,
-          },
-          headerTintColor: colors.primary,
-          headerTitleStyle: {
-            fontWeight: "700",
-            color: colors.text,
-          },
-          headerShadowVisible: false,
         }}
       />
 
@@ -175,18 +201,9 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({ role }) => {
         name="NotificationSettings"
         component={NotificationSettingsScreen}
         options={{
-          headerShown: true,
+          ...screenOptions,
           title: "Notifications",
           headerBackTitle: "Profile",
-          headerStyle: {
-            backgroundColor: colors.card,
-          },
-          headerTintColor: colors.primary,
-          headerTitleStyle: {
-            color: colors.text,
-            fontWeight: "700",
-          },
-          headerShadowVisible: false,
         }}
       />
 
@@ -194,18 +211,9 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({ role }) => {
         name="LocationSettings"
         component={LocationSettingsScreen}
         options={{
-          headerShown: true,
+          ...screenOptions,
           title: "Location Settings",
           headerBackTitle: "Profile",
-          headerStyle: {
-            backgroundColor: colors.card,
-          },
-          headerTintColor: colors.primary,
-          headerTitleStyle: {
-            color: colors.text,
-            fontWeight: "700",
-          },
-          headerShadowVisible: false,
         }}
       />
 
@@ -213,18 +221,9 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({ role }) => {
         name="GeneralSettings"
         component={GeneralSettingsScreen}
         options={{
-          headerShown: true,
+          ...screenOptions,
           title: "General Settings",
           headerBackTitle: "Profile",
-          headerStyle: {
-            backgroundColor: colors.card,
-          },
-          headerTintColor: colors.primary,
-          headerTitleStyle: {
-            color: colors.text,
-            fontWeight: "700",
-          },
-          headerShadowVisible: false,
         }}
       />
 
@@ -232,18 +231,60 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({ role }) => {
         name="About"
         component={AboutScreen}
         options={{
-          headerShown: true,
+          ...screenOptions,
           title: "About Campus App",
           headerBackTitle: "Profile",
-          headerStyle: {
-            backgroundColor: colors.card,
-          },
-          headerTintColor: colors.primary,
-          headerTitleStyle: {
-            color: colors.text,
-            fontWeight: "700",
-          },
-          headerShadowVisible: false,
+        }}
+      />
+
+      <Stack.Screen
+        name="Announcements"
+        component={AnnouncementsScreen}
+        options={{
+          ...screenOptions,
+          title: "Announcements",
+          headerBackTitle: "Dashboard",
+        }}
+      />
+
+      <Stack.Screen
+        name="AnnouncementDetails"
+        component={AnnouncementDetailsScreen}
+        options={{
+          ...screenOptions,
+          title: "Announcement Details",
+          headerBackTitle: "Announcements",
+        }}
+      />
+
+      <Stack.Screen
+        name="Events"
+        component={EventsScreen}
+        options={{
+          ...screenOptions,
+          title: "University Events",
+          headerBackTitle: "Dashboard",
+        }}
+      />
+
+      <Stack.Screen
+        name="EventDetails"
+        component={EventDetailsScreen}
+        options={{
+          ...screenOptions,
+          title: "Event Details",
+          headerBackTitle: "Events",
+        }}
+      />
+
+      {/* Clubs screen - registered only once */}
+      <Stack.Screen
+        name="Clubs"
+        component={ClubsScreen}
+        options={{
+          ...screenOptions,
+          title: "Student Clubs",
+          headerBackTitle: "Dashboard",
         }}
       />
     </Stack.Navigator>

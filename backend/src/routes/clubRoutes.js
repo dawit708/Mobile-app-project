@@ -343,21 +343,21 @@ const authorizeRoles = require("../middleware/roleMiddleware");
 
 // PUBLIC CLUB ROUTES
 router.get("/", clubController.getAllClubs);
-router.get("/:id", clubController.getClubById);
 
 // ADMIN CLUB ROUTES
-router.post(
-  "/",
-  authenticateToken,
-  authorizeRoles("Admin"),
-  clubController.createClub
-);
-
+// Static routes must be declared before /:id.
 router.get(
   "/admin/all",
   authenticateToken,
   authorizeRoles("Admin"),
   clubController.getAllClubsForAdmin
+);
+
+router.post(
+  "/",
+  authenticateToken,
+  authorizeRoles("Admin"),
+  clubController.createClub
 );
 
 router.put(
@@ -410,5 +410,8 @@ router.delete(
   authorizeRoles("Admin"),
   clubController.rejectMembership
 );
+
+// Keep this dynamic GET route last.
+router.get("/:id", clubController.getClubById);
 
 module.exports = router;

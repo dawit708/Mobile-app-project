@@ -6,7 +6,7 @@ const router = express.Router();
 const userController = require("../controllers/userController");
 const authenticateToken = require("../middleware/authMiddleware");
 const authorizeRoles = require("../middleware/roleMiddleware");
-
+const changePasswordController = require("../controllers/changePasswordController");
 /**
  * @swagger
  * tags:
@@ -136,6 +136,58 @@ router.put(
   "/me",
   authenticateToken,
   userController.updateMyProfile
+);
+
+
+// Authenticated user: Change password
+
+/**
+ * @swagger
+ * /api/users/me/change-password:
+ *   put:
+ *     summary: Change the authenticated user's password
+ *     description: Allows an authenticated user to change their password.
+ *     tags:
+ *       - User Management
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - current_password
+ *               - new_password
+ *               - confirm_password
+ *             properties:
+ *               current_password:
+ *                 type: string
+ *                 example: OldPassword123
+ *               new_password:
+ *                 type: string
+ *                 minLength: 8
+ *                 example: NewPassword123
+ *               confirm_password:
+ *                 type: string
+ *                 example: NewPassword123
+ *     responses:
+ *       200:
+ *         description: Password changed successfully
+ *       400:
+ *         description: Invalid password or validation error
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: User not found
+ *       500:
+ *         description: Server error
+ */
+router.put(
+  "/me/change-password",
+  authenticateToken,
+  changePasswordController.changePassword
 );
 
 /**
