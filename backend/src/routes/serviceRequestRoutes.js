@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -7,13 +8,13 @@ const {
   getAllServiceRequests,
   getServiceRequestById,
   cancelServiceRequest,
+  deleteServiceRequest,
 } = require("../controllers/serviceRequestController");
 
-// authMiddleware exports the function directly, so no curly braces.
+// Authentication middleware.
 const authenticateToken = require("../middleware/authMiddleware");
 const authorizeRoles = require("../middleware/roleMiddleware");
 const validateServiceRequest = require("../validators/serviceRequestValidator");
-
 
 
 /**
@@ -22,6 +23,7 @@ const validateServiceRequest = require("../validators/serviceRequestValidator");
  *   - name: Service Requests
  *     description: Service request management
  */
+
 
 /**
  * @swagger
@@ -66,6 +68,7 @@ const validateServiceRequest = require("../validators/serviceRequestValidator");
  *         description: Authentication required
  */
 
+
 /**
  * @swagger
  * /api/service-requests/my:
@@ -79,6 +82,7 @@ const validateServiceRequest = require("../validators/serviceRequestValidator");
  *         description: My service requests retrieved successfully
  */
 
+
 /**
  * @swagger
  * /api/service-requests/admin/all:
@@ -91,6 +95,7 @@ const validateServiceRequest = require("../validators/serviceRequestValidator");
  *       200:
  *         description: All service requests retrieved successfully
  */
+
 
 /**
  * @swagger
@@ -113,7 +118,33 @@ const validateServiceRequest = require("../validators/serviceRequestValidator");
  *         description: Permission denied
  *       404:
  *         description: Service request not found
+ *
+ *   delete:
+ *     summary: Permanently delete my service request
+ *     tags: [Service Requests]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Service request permanently deleted
+ *       400:
+ *         description: Invalid request ID
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Cannot delete another user's request
+ *       404:
+ *         description: Service request not found
+ *       500:
+ *         description: Server error
  */
+
 
 /**
  * @swagger
@@ -152,6 +183,7 @@ const validateServiceRequest = require("../validators/serviceRequestValidator");
 // All service request endpoints require authentication.
 router.use(authenticateToken);
 
+
 // Student creates a request.
 router.post(
   "/",
@@ -160,20 +192,45 @@ router.post(
   createServiceRequest
 );
 
-// Student views their requests.
-router.get("/my", authorizeRoles("Student"), getMyServiceRequests);
+
+// Student views their own requests.
+router.get(
+  "/my",
+  authorizeRoles("Student"),
+  getMyServiceRequests
+);
+
 
 // Admin views all requests.
-router.get("/admin/all", authorizeRoles("Admin"), getAllServiceRequests);
+router.get(
+  "/admin/all",
+  authorizeRoles("Admin"),
+  getAllServiceRequests
+);
 
-// Student, assigned Staff, or Admin views details.
+
+// Student, assigned Staff, or Admin views request details.
 router.get(
   "/:id",
   authorizeRoles("Student", "Staff", "Admin"),
   getServiceRequestById
 );
 
+
 // Student cancels their own submitted request.
-router.patch("/:id/cancel", authorizeRoles("Student"), cancelServiceRequest);
+router.patch(
+  "/:id/cancel",
+  authorizeRoles("Student"),
+  cancelServiceRequest
+);
+
+
+// Student permanently deletes their own request.
+router.delete(
+  "/:id",
+  authorizeRoles("Student"),
+  deleteServiceRequest
+);
+
 
 module.exports = router;

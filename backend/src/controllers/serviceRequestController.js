@@ -19,7 +19,6 @@ const createServiceRequest = async (req, res) => {
     location_description,
   } = req.body;
 
-  // Verify that the user ID exists in the token.
   if (!userId) {
     return res.status(401).json({
       success: false,
@@ -27,10 +26,14 @@ const createServiceRequest = async (req, res) => {
     });
   }
 
-  const client = await pool.connect();
+  let client;
+  let transactionStarted = false;
 
   try {
+    client = await pool.connect();
+
     await client.query("BEGIN");
+    transactionStarted = true;
 
     // Verify that the service category exists and is active.
     const categoryResult = await client.query(
@@ -42,6 +45,7 @@ const createServiceRequest = async (req, res) => {
 
     if (categoryResult.rows.length === 0) {
       await client.query("ROLLBACK");
+      transactionStarted = false;
 
       return res.status(400).json({
         success: false,
@@ -49,7 +53,7 @@ const createServiceRequest = async (req, res) => {
       });
     }
 
-    // Check duplicate offline request synchronization.
+    // Check duplicate client request ID.
     if (client_request_id) {
       const existingRequest = await client.query(
         `SELECT request_id, user_id
@@ -63,6 +67,7 @@ const createServiceRequest = async (req, res) => {
 
         if (String(existing.user_id) !== String(userId)) {
           await client.query("ROLLBACK");
+          transactionStarted = false;
 
           return res.status(409).json({
             success: false,
@@ -71,6 +76,7 @@ const createServiceRequest = async (req, res) => {
         }
 
         await client.query("COMMIT");
+        transactionStarted = false;
 
         return res.status(200).json({
           success: true,
@@ -130,6 +136,7 @@ const createServiceRequest = async (req, res) => {
     );
 
     await client.query("COMMIT");
+    transactionStarted = false;
 
     return res.status(201).json({
       success: true,
@@ -137,7 +144,9 @@ const createServiceRequest = async (req, res) => {
       data: newRequest,
     });
   } catch (error) {
-    await client.query("ROLLBACK");
+    if (client && transactionStarted) {
+      await client.query("ROLLBACK").catch(console.error);
+    }
 
     if (error.code === "23505") {
       return res.status(409).json({
@@ -153,7 +162,9 @@ const createServiceRequest = async (req, res) => {
       message: "Failed to create service request.",
     });
   } finally {
-    client.release();
+    if (client) {
+      client.release();
+    }
   }
 };
 
@@ -328,7 +339,8 @@ const getServiceRequestById = async (req, res) => {
 
 // CANCEL SERVICE REQUEST
 const cancelServiceRequest = async (req, res) => {
-  const client = await pool.connect();
+  let client;
+  let transactionStarted = false;
 
   try {
     const requestId = req.params.id;
@@ -341,7 +353,10 @@ const cancelServiceRequest = async (req, res) => {
       });
     }
 
+    client = await pool.connect();
+
     await client.query("BEGIN");
+    transactionStarted = true;
 
     // Lock the request.
     const requestResult = await client.query(
@@ -354,6 +369,7 @@ const cancelServiceRequest = async (req, res) => {
 
     if (requestResult.rows.length === 0) {
       await client.query("ROLLBACK");
+      transactionStarted = false;
 
       return res.status(404).json({
         success: false,
@@ -365,6 +381,7 @@ const cancelServiceRequest = async (req, res) => {
 
     if (String(request.user_id) !== String(userId)) {
       await client.query("ROLLBACK");
+      transactionStarted = false;
 
       return res.status(403).json({
         success: false,
@@ -374,6 +391,7 @@ const cancelServiceRequest = async (req, res) => {
 
     if (request.status !== "submitted") {
       await client.query("ROLLBACK");
+      transactionStarted = false;
 
       return res.status(400).json({
         success: false,
@@ -406,11 +424,12 @@ const cancelServiceRequest = async (req, res) => {
         userId,
         request.status,
         "cancelled",
-        req.body.comment || "Request cancelled by requester.",
+        req.body?.comment || "Request cancelled by requester.",
       ]
     );
 
     await client.query("COMMIT");
+    transactionStarted = false;
 
     return res.status(200).json({
       success: true,
@@ -418,7 +437,9 @@ const cancelServiceRequest = async (req, res) => {
       data: updateResult.rows[0],
     });
   } catch (error) {
-    await client.query("ROLLBACK");
+    if (client && transactionStarted) {
+      await client.query("ROLLBACK").catch(console.error);
+    }
 
     console.error("Cancel service request error:", error);
 
@@ -427,7 +448,117 @@ const cancelServiceRequest = async (req, res) => {
       message: "Failed to cancel service request.",
     });
   } finally {
-    client.release();
+    if (client) {
+      client.release();
+    }
+  }
+};
+
+
+// PERMANENTLY DELETE MY SERVICE REQUEST
+const deleteServiceRequest = async (req, res) => {
+  let client;
+  let transactionStarted = false;
+
+  try {
+    const requestId = Number(req.params.id);
+    const userId = getAuthenticatedUserId(req);
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authenticated user ID is missing.",
+      });
+    }
+
+    if (!Number.isInteger(requestId) || requestId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service request ID.",
+      });
+    }
+
+    client = await pool.connect();
+
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    // Find and lock the request.
+    const requestResult = await client.query(
+      `SELECT request_id, user_id
+       FROM service_requests
+       WHERE request_id = $1
+       FOR UPDATE`,
+      [requestId]
+    );
+
+    if (requestResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(404).json({
+        success: false,
+        message: "Service request not found.",
+      });
+    }
+
+    const request = requestResult.rows[0];
+
+    // Students can delete only their own requests.
+    if (String(request.user_id) !== String(userId)) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(403).json({
+        success: false,
+        message: "You can only delete your own service requests.",
+      });
+    }
+
+    // Permanently delete the request.
+    // Related database records are deleted using ON DELETE CASCADE.
+    const deleteResult = await client.query(
+      `DELETE FROM service_requests
+       WHERE request_id = $1
+       RETURNING request_id`,
+      [requestId]
+    );
+
+    if (deleteResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(404).json({
+        success: false,
+        message: "Service request could not be deleted.",
+      });
+    }
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    return res.status(200).json({
+      success: true,
+      message: "Service request permanently deleted successfully.",
+      data: {
+        request_id: requestId,
+      },
+    });
+  } catch (error) {
+    if (client && transactionStarted) {
+      await client.query("ROLLBACK").catch(console.error);
+    }
+
+    console.error("Delete service request error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete service request.",
+    });
+  } finally {
+    if (client) {
+      client.release();
+    }
   }
 };
 
@@ -438,4 +569,5 @@ module.exports = {
   getAllServiceRequests,
   getServiceRequestById,
   cancelServiceRequest,
+  deleteServiceRequest,
 };

@@ -1,48 +1,52 @@
 
 const validateServiceRequest = (req, res, next) => {
-  const { title, description, category_id, priority, location_description } =
-    req.body;
+  const {
+    title,
+    description,
+    category_id,
+    priority,
+    location_description,
+  } = req.body || {};
 
   const errors = [];
 
-  if (!title || typeof title !== "string" || !title.trim()) {
+  // Validate title
+  if (
+    typeof title !== "string" ||
+    !title.trim()
+  ) {
     errors.push("Title is required.");
-  }
-
-  if (title && title.trim().length > 200) {
+  } else if (title.trim().length > 200) {
     errors.push("Title must not exceed 200 characters.");
   }
 
+  // Validate description
   if (
-    !description ||
     typeof description !== "string" ||
     !description.trim()
   ) {
     errors.push("Description is required.");
   }
 
+  // Validate category
   if (
-    category_id !== undefined &&
-    category_id !== null &&
-    (!Number.isInteger(Number(category_id)) || Number(category_id) <= 0)
+    category_id === undefined ||
+    category_id === null ||
+    category_id === "" ||
+    !Number.isInteger(Number(category_id)) ||
+    Number(category_id) <= 0
   ) {
     errors.push("Category ID must be a valid positive number.");
   }
 
-  if (
-    category_id === undefined ||
-    category_id === null ||
-    category_id === ""
-  ) {
-    errors.push("Category ID is required.");
-  }
-
+  // Validate priority
   const allowedPriorities = ["low", "normal", "high"];
 
-  if (!priority || !allowedPriorities.includes(priority)) {
+  if (!allowedPriorities.includes(priority)) {
     errors.push("Priority must be low, normal, or high.");
   }
 
+  // Validate location
   if (
     location_description !== undefined &&
     location_description !== null &&

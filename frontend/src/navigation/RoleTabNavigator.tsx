@@ -15,6 +15,7 @@ import {
 } from "react-native";
 
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import DashboardScreen from "../screens/shared/DashboardScreen";
 import ProfileScreen from "../screens/shared/ProfileScreen";
@@ -30,7 +31,10 @@ import AnnouncementDetailsScreen from "../screens/student/AnnouncementDetailsScr
 import EventsScreen from "../screens/student/EventsScreen";
 import EventDetailsScreen from "../screens/student/EventDetailsScreen";
 import ClubsScreen from "../screens/student/ClubsScreen";
-
+import CampusFacilitiesScreen from "../screens/student/CampusFacilitiesScreen";
+import MyServiceRequestsScreen from "../screens/student/MyServiceRequestsScreen";
+import CreateServiceRequestScreen from "../screens/student/CreateServiceRequestScreen";
+import EmergencyContactScreen from "../screens/student/EmergencyContactScreen";
 import {
   RoleStackParamList,
   RoleTabParamList,
@@ -53,6 +57,9 @@ interface RoleTabsProps {
 
 const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+
+  const bottomSpace = Math.max(insets.bottom, 8);
 
   return (
     <Tab.Navigator
@@ -106,12 +113,28 @@ const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
         tabBarInactiveTintColor: colors.secondaryText,
 
         tabBarStyle: {
-          height: 62,
-          paddingBottom: 8,
-          paddingTop: 5,
+          height: 58 + bottomSpace,
+          paddingBottom: bottomSpace,
+          paddingTop: 6,
+
           backgroundColor: colors.card,
           borderTopColor: colors.border,
+          borderTopWidth: 1,
+
+          elevation: 8,
         },
+
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: "600",
+          marginTop: 2,
+        },
+
+        tabBarIconStyle: {
+          marginTop: 1,
+        },
+
+        tabBarHideOnKeyboard: true,
 
         sceneStyle: {
           backgroundColor: colors.background,
@@ -162,14 +185,18 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
 
   const screenOptions = {
     headerShown: true,
+
     headerStyle: {
       backgroundColor: colors.card,
     },
+
     headerTintColor: colors.primary,
+
     headerTitleStyle: {
       fontWeight: "700" as const,
       color: colors.text,
     },
+
     headerShadowVisible: false,
   };
 
@@ -178,6 +205,7 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
       initialRouteName="RoleTabs"
       screenOptions={{
         headerShown: false,
+
         contentStyle: {
           backgroundColor: colors.background,
         },
@@ -186,6 +214,8 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
       <Stack.Screen name="RoleTabs">
         {() => <RoleTabs role={role} />}
       </Stack.Screen>
+
+      {/* PROFILE SCREENS */}
 
       <Stack.Screen
         name="PersonalInformation"
@@ -237,6 +267,8 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
         }}
       />
 
+      {/* ANNOUNCEMENTS */}
+
       <Stack.Screen
         name="Announcements"
         component={AnnouncementsScreen}
@@ -256,6 +288,8 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
           headerBackTitle: "Announcements",
         }}
       />
+
+      {/* EVENTS */}
 
       <Stack.Screen
         name="Events"
@@ -277,7 +311,8 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
         }}
       />
 
-      {/* Clubs screen - registered only once */}
+      {/* STUDENT CLUBS */}
+
       <Stack.Screen
         name="Clubs"
         component={ClubsScreen}
@@ -287,6 +322,49 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
           headerBackTitle: "Dashboard",
         }}
       />
+
+      {/* CAMPUS FACILITIES */}
+
+      <Stack.Screen
+        name="CampusFacilities"
+        component={CampusFacilitiesScreen}
+        options={{
+          ...screenOptions,
+          title: "Campus Facilities",
+          headerBackTitle: "Dashboard",
+        }}
+      />
+
+      {/* STUDENT SERVICE REQUESTS */}
+
+      <Stack.Screen
+        name="MyServiceRequests"
+        component={MyServiceRequestsScreen}
+        options={{
+          ...screenOptions,
+          title: "My Service Requests",
+          headerBackTitle: "Dashboard",
+        }}
+      />
+
+      <Stack.Screen
+        name="CreateServiceRequest"
+        component={CreateServiceRequestScreen}
+        options={{
+          ...screenOptions,
+          title: "Create Service Request",
+          headerBackTitle: "My Requests",
+        }}
+      />
+       <Stack.Screen
+  name="EmergencyContacts"
+  component={EmergencyContactScreen}
+  options={{
+    ...screenOptions,
+    title: "Emergency Contacts",
+    headerBackTitle: "Dashboard",
+  }}
+/>
     </Stack.Navigator>
   );
 };

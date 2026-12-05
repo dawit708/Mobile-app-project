@@ -48,4 +48,8 @@ export type RoleStackParamList = {
   };
 
   Clubs: undefined;
+  CampusFacilities: undefined;
+  MyServiceRequests: undefined;
+  CreateServiceRequest: undefined;
+  EmergencyContacts: undefined;
 };
