@@ -2,12 +2,16 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 export interface AppNotification {
-  notification_id: number;
+  notification_id: string;
   title: string;
   message: string;
   notification_type: string;
   is_read: boolean;
   created_at: string;
+  user_id?: string;
+  related_entity_type?: string | null;
+  related_entity_id?: string | null;
+  read_at?: string | null;
 }
 
 interface NotificationState {
@@ -28,10 +32,7 @@ const notificationSlice = createSlice({
   name: "notifications",
   initialState,
   reducers: {
-    setNotifications(
-      state,
-      action: PayloadAction<AppNotification[]>
-    ) {
+    setNotifications(state, action: PayloadAction<AppNotification[]>) {
       state.notifications = action.payload;
       state.unreadCount = action.payload.filter(
         (notification) => !notification.is_read
@@ -39,10 +40,7 @@ const notificationSlice = createSlice({
       state.error = null;
     },
 
-    addNotification(
-      state,
-      action: PayloadAction<AppNotification>
-    ) {
+    addNotification(state, action: PayloadAction<AppNotification>) {
       const exists = state.notifications.some(
         (item) =>
           item.notification_id === action.payload.notification_id
@@ -57,10 +55,7 @@ const notificationSlice = createSlice({
       }
     },
 
-    markNotificationAsRead(
-      state,
-      action: PayloadAction<number>
-    ) {
+    markNotificationAsRead(state, action: PayloadAction<string>) {
       const notification = state.notifications.find(
         (item) => item.notification_id === action.payload
       );
@@ -75,14 +70,10 @@ const notificationSlice = createSlice({
       state.notifications.forEach((notification) => {
         notification.is_read = true;
       });
-
       state.unreadCount = 0;
     },
 
-    removeNotification(
-      state,
-      action: PayloadAction<number>
-    ) {
+    removeNotification(state, action: PayloadAction<string>) {
       state.notifications = state.notifications.filter(
         (notification) =>
           notification.notification_id !== action.payload
@@ -99,10 +90,7 @@ const notificationSlice = createSlice({
       state.error = null;
     },
 
-    setNotificationLoading(
-      state,
-      action: PayloadAction<boolean>
-    ) {
+    setNotificationLoading(state, action: PayloadAction<boolean>) {
       state.isLoading = action.payload;
     },
 

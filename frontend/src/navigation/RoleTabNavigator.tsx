@@ -35,6 +35,7 @@ import CampusFacilitiesScreen from "../screens/student/CampusFacilitiesScreen";
 import MyServiceRequestsScreen from "../screens/student/MyServiceRequestsScreen";
 import CreateServiceRequestScreen from "../screens/student/CreateServiceRequestScreen";
 import EmergencyContactScreen from "../screens/student/EmergencyContactScreen";
+import NotificationsScreen from "../screens/student/NotificationsScreen";
 import {
   RoleStackParamList,
   RoleTabParamList,
@@ -362,6 +363,15 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
   options={{
     ...screenOptions,
     title: "Emergency Contacts",
+    headerBackTitle: "Dashboard",
+  }}
+/>
+<Stack.Screen
+  name="Notifications"
+  component={NotificationsScreen}
+  options={{
+    ...screenOptions,
+    title: "My Notifications",
     headerBackTitle: "Dashboard",
   }}
 />

@@ -33,6 +33,7 @@ export type RoleStackParamList = {
 
   PersonalInformation: undefined;
   NotificationSettings: undefined;
+  Notifications: undefined;
   LocationSettings: undefined;
   GeneralSettings: undefined;
   About: undefined;

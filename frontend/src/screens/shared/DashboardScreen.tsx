@@ -288,7 +288,9 @@ const DashboardScreen: React.FC<DashboardScreenProps> = ({ role }) => {
  const goToEmergencyContacts = () => {
   (navigation.getParent() as any)?.navigate("EmergencyContacts");
 };
-
+const goToNotifications = () => {
+  (navigation.getParent() as any)?.navigate("Notifications");
+};
   const getFeatureAction = (title: string) => {
     switch (title) {
       case "Announcements":
@@ -310,7 +312,10 @@ const DashboardScreen: React.FC<DashboardScreenProps> = ({ role }) => {
         return goToProfile;
  case "Emergency Contacts":
       return goToEmergencyContacts;
+       case "Notifications":
+      return goToNotifications;
       default:
+
         return undefined;
     }
   };
