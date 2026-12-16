@@ -86,10 +86,10 @@ const studentFeatures = [
     color: "#9333EA",
   },
   {
-    title: "My Profile",
-    description: "Manage your account",
-    icon: "person-outline" as const,
-    color: "#475569",
+    title: "Injibara University Campus Map",
+    description: "Find buildings and campus locations",
+    icon: "map-outline" as const,
+    color: "#0D9488",
   },
 ];
 
@@ -272,6 +272,11 @@ const DashboardScreen: React.FC<DashboardScreenProps> = ({ role }) => {
     });
   };
 
+  // Opens the Campus Map screen after it is registered in the navigator.
+ const goToCampusMap = () => {
+  (navigation.getParent() as any)?.navigate("CampusMap");
+};
+
   const goToClubs = () => {
     (navigation.getParent() as any)?.navigate("Clubs");
   };
@@ -308,8 +313,8 @@ const goToNotifications = () => {
       case "Service Requests":
         return goToMyServiceRequests;
 
-      case "My Profile":
-        return goToProfile;
+      case "Injibara University Campus Map":
+        return goToCampusMap;
  case "Emergency Contacts":
       return goToEmergencyContacts;
        case "Notifications":

@@ -53,4 +53,6 @@ export type RoleStackParamList = {
   MyServiceRequests: undefined;
   CreateServiceRequest: undefined;
   EmergencyContacts: undefined;
+  CampusMap: undefined;
+  EventManagement: undefined;
 };

@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import DashboardScreen from "../screens/shared/DashboardScreen";
 import ProfileScreen from "../screens/shared/ProfileScreen";
+import CampusMapScreen from "../screens/shared/CampusMapScreen";
 
 import PersonalInformationScreen from "../screens/shared/PersonalInformationScreen";
 import NotificationSettingsScreen from "../screens/shared/NotificationSettingsScreen";
@@ -36,6 +37,9 @@ import MyServiceRequestsScreen from "../screens/student/MyServiceRequestsScreen"
 import CreateServiceRequestScreen from "../screens/student/CreateServiceRequestScreen";
 import EmergencyContactScreen from "../screens/student/EmergencyContactScreen";
 import NotificationsScreen from "../screens/student/NotificationsScreen";
+import AdminDashboardScreen from "../screens/admin/AdminDashboardScreen";
+import AnnouncementManagementScreen from "../screens/admin/AnnouncementManagementScreen";
+import EventManagementScreen from "../screens/admin/EventManagementScreen";
 import {
   RoleStackParamList,
   RoleTabParamList,
@@ -156,7 +160,13 @@ const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
           ),
         }}
       >
-        {() => <DashboardScreen role={role} />}
+        {() =>
+  role === "Admin" ? (
+    <AdminDashboardScreen />
+  ) : (
+    <DashboardScreen role={role} />
+  )
+}
       </Tab.Screen>
 
       <Tab.Screen
@@ -216,6 +226,18 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
         {() => <RoleTabs role={role} />}
       </Stack.Screen>
 
+      {/* CAMPUS MAP */}
+
+      <Stack.Screen
+        name="CampusMap"
+        component={CampusMapScreen}
+        options={{
+          ...screenOptions,
+          title: "Injibara University Campus Map",
+          headerBackTitle: "Dashboard",
+        }}
+      />
+
       {/* PROFILE SCREENS */}
 
       <Stack.Screen
@@ -270,15 +292,30 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
 
       {/* ANNOUNCEMENTS */}
 
-      <Stack.Screen
-        name="Announcements"
-        component={AnnouncementsScreen}
-        options={{
-          ...screenOptions,
-          title: "Announcements",
-          headerBackTitle: "Dashboard",
-        }}
+     
+<Stack.Screen
+  name="Announcements"
+  options={{
+    ...screenOptions,
+    title:
+      role === "Admin"
+        ? "Announcement Management"
+        : "Announcements",
+    headerBackTitle: "Dashboard",
+  }}
+>
+  {(props) =>
+    role === "Admin" ? (
+      <AnnouncementManagementScreen />
+    ) : (
+      <AnnouncementsScreen
+        navigation={props.navigation as any}
+        route={props.route as any}
       />
+    )
+  }
+</Stack.Screen>
+
 
       <Stack.Screen
         name="AnnouncementDetails"
@@ -311,7 +348,15 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
           headerBackTitle: "Events",
         }}
       />
-
+<Stack.Screen
+  name="EventManagement"
+  component={EventManagementScreen}
+  options={{
+    ...screenOptions,
+    title: "Event Management",
+    headerBackTitle: "Dashboard",
+  }}
+/>
       {/* STUDENT CLUBS */}
 
       <Stack.Screen
@@ -357,24 +402,30 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
           headerBackTitle: "My Requests",
         }}
       />
-       <Stack.Screen
-  name="EmergencyContacts"
-  component={EmergencyContactScreen}
-  options={{
-    ...screenOptions,
-    title: "Emergency Contacts",
-    headerBackTitle: "Dashboard",
-  }}
-/>
-<Stack.Screen
-  name="Notifications"
-  component={NotificationsScreen}
-  options={{
-    ...screenOptions,
-    title: "My Notifications",
-    headerBackTitle: "Dashboard",
-  }}
-/>
+
+      {/* EMERGENCY CONTACTS */}
+
+      <Stack.Screen
+        name="EmergencyContacts"
+        component={EmergencyContactScreen}
+        options={{
+          ...screenOptions,
+          title: "Emergency Contacts",
+          headerBackTitle: "Dashboard",
+        }}
+      />
+
+      {/* NOTIFICATIONS */}
+
+      <Stack.Screen
+        name="Notifications"
+        component={NotificationsScreen}
+        options={{
+          ...screenOptions,
+          title: "My Notifications",
+          headerBackTitle: "Dashboard",
+        }}
+      />
     </Stack.Navigator>
   );
 };
