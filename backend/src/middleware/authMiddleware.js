@@ -19,11 +19,19 @@ const authenticateToken = (req, res, next) => {
       process.env.JWT_ACCESS_SECRET
     );
 
+    // Save decoded user information
     req.user = decoded;
 
-    next();
+    // Debugging log
+    console.log("AUTHENTICATED USER:", {
+      userId: decoded.userId,
+      role: decoded.role,
+    });
 
+    next();
   } catch (error) {
+    console.error("AUTHENTICATION ERROR:", error.message);
+
     return res.status(401).json({
       success: false,
       message: "Invalid or expired access token.",

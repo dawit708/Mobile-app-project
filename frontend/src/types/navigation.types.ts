@@ -48,7 +48,12 @@ export type RoleStackParamList = {
     eventId: number;
   };
 
+  // Student Clubs
   Clubs: undefined;
+
+  // Admin Club Management
+  ClubManagement: undefined;
+
   CampusFacilities: undefined;
   MyServiceRequests: undefined;
   CreateServiceRequest: undefined;

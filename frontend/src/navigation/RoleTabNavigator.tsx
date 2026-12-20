@@ -37,9 +37,12 @@ import MyServiceRequestsScreen from "../screens/student/MyServiceRequestsScreen"
 import CreateServiceRequestScreen from "../screens/student/CreateServiceRequestScreen";
 import EmergencyContactScreen from "../screens/student/EmergencyContactScreen";
 import NotificationsScreen from "../screens/student/NotificationsScreen";
+
 import AdminDashboardScreen from "../screens/admin/AdminDashboardScreen";
 import AnnouncementManagementScreen from "../screens/admin/AnnouncementManagementScreen";
 import EventManagementScreen from "../screens/admin/EventManagementScreen";
+import ClubManagementScreen from "../screens/admin/ClubManagementScreen";
+
 import {
   RoleStackParamList,
   RoleTabParamList,
@@ -161,12 +164,12 @@ const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
         }}
       >
         {() =>
-  role === "Admin" ? (
-    <AdminDashboardScreen />
-  ) : (
-    <DashboardScreen role={role} />
-  )
-}
+          role === "Admin" ? (
+            <AdminDashboardScreen />
+          ) : (
+            <DashboardScreen role={role} />
+          )
+        }
       </Tab.Screen>
 
       <Tab.Screen
@@ -292,30 +295,28 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
 
       {/* ANNOUNCEMENTS */}
 
-     
-<Stack.Screen
-  name="Announcements"
-  options={{
-    ...screenOptions,
-    title:
-      role === "Admin"
-        ? "Announcement Management"
-        : "Announcements",
-    headerBackTitle: "Dashboard",
-  }}
->
-  {(props) =>
-    role === "Admin" ? (
-      <AnnouncementManagementScreen />
-    ) : (
-      <AnnouncementsScreen
-        navigation={props.navigation as any}
-        route={props.route as any}
-      />
-    )
-  }
-</Stack.Screen>
-
+      <Stack.Screen
+        name="Announcements"
+        options={{
+          ...screenOptions,
+          title:
+            role === "Admin"
+              ? "Announcement Management"
+              : "Announcements",
+          headerBackTitle: "Dashboard",
+        }}
+      >
+        {(props) =>
+          role === "Admin" ? (
+            <AnnouncementManagementScreen />
+          ) : (
+            <AnnouncementsScreen
+              navigation={props.navigation as any}
+              route={props.route as any}
+            />
+          )
+        }
+      </Stack.Screen>
 
       <Stack.Screen
         name="AnnouncementDetails"
@@ -348,15 +349,31 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
           headerBackTitle: "Events",
         }}
       />
-<Stack.Screen
-  name="EventManagement"
-  component={EventManagementScreen}
-  options={{
-    ...screenOptions,
-    title: "Event Management",
-    headerBackTitle: "Dashboard",
-  }}
-/>
+
+      <Stack.Screen
+        name="EventManagement"
+        component={EventManagementScreen}
+        options={{
+          ...screenOptions,
+          title: "Event Management",
+          headerBackTitle: "Dashboard",
+        }}
+      />
+
+      {/* ADMIN CLUB MANAGEMENT */}
+
+     {role === "Admin" && (
+  <Stack.Screen
+    name="ClubManagement"
+    component={ClubManagementScreen}
+    options={{
+      ...screenOptions,
+      title: "Club Management",
+      headerBackTitle: "Dashboard",
+    }}
+  />
+)}
+
       {/* STUDENT CLUBS */}
 
       <Stack.Screen

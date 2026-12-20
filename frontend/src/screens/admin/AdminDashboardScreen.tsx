@@ -45,23 +45,23 @@ const AdminDashboardScreen: React.FC = () => {
       color: "#2563EB",
       route: "Announcements",
     },
-   {
-  title: "Events",
-  description: "Manage campus events",
-  icon: "calendar-outline",
-  color: "#16A34A",
-  route: "EventManagement",
-},
+    {
+      title: "Events",
+      description: "Manage campus events",
+      icon: "calendar-outline",
+      color: "#16A34A",
+      route: "EventManagement",
+    },
     {
       title: "Clubs",
-      description: "Manage student clubs",
+      description: "Manage student clubs and memberships",
       icon: "people-outline",
       color: "#9333EA",
-      route: "Clubs",
+      route: "ClubManagement",
     },
     {
       title: "Facilities",
-      description: "Manage campus facilities",
+      description: "View campus facilities",
       icon: "business-outline",
       color: "#D97706",
       route: "CampusFacilities",
@@ -75,14 +75,14 @@ const AdminDashboardScreen: React.FC = () => {
     },
     {
       title: "Feedback",
-      description: "Review university feedback",
+      description: "View university feedback",
       icon: "chatbubbles-outline",
       color: "#DB2777",
       route: "Notifications",
     },
     {
       title: "Emergency Contacts",
-      description: "Manage emergency contacts",
+      description: "View emergency contacts",
       icon: "call-outline",
       color: "#DC2626",
       route: "EmergencyContacts",
@@ -187,7 +187,9 @@ const AdminDashboardScreen: React.FC = () => {
               styles.moduleCard,
               pressed && styles.pressedCard,
             ]}
-            onPress={() => navigation.navigate(item.route as never)}
+            onPress={() =>
+              navigation.navigate(item.route as never)
+            }
           >
             <View
               style={[
