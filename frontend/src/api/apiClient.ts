@@ -1,5 +1,6 @@
 
 import axios from "axios";
+import { store } from "../store/store";
 
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_URL ||
@@ -14,6 +15,24 @@ const apiClient = axios.create({
   },
 });
 
+// Attach Redux access token to every request
+apiClient.interceptors.request.use(
+  (config) => {
+    const token = store.getState().auth.accessToken;
+
+    console.log("TOKEN EXISTS:", !!token);
+    console.log("REQUEST URL:", config.url);
+
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+// Handle API errors
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {

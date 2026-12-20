@@ -42,6 +42,7 @@ import AdminDashboardScreen from "../screens/admin/AdminDashboardScreen";
 import AnnouncementManagementScreen from "../screens/admin/AnnouncementManagementScreen";
 import EventManagementScreen from "../screens/admin/EventManagementScreen";
 import ClubManagementScreen from "../screens/admin/ClubManagementScreen";
+import AdminFacilitiesScreen from "../screens/admin/AdminFacilitiesScreen";
 
 import {
   RoleStackParamList,
@@ -374,8 +375,19 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
   />
 )}
 
-      {/* STUDENT CLUBS */}
-
+     
+      {role === "Admin" && (
+  <Stack.Screen
+    name="AdminFacilities"
+    component={AdminFacilitiesScreen}
+    options={{
+      ...screenOptions,
+      title: "Facilities Management",
+      headerBackTitle: "Dashboard",
+    }}
+  />
+)}
+ {/* STUDENT CLUBS */}
       <Stack.Screen
         name="Clubs"
         component={ClubsScreen}

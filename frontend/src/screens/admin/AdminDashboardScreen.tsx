@@ -64,7 +64,7 @@ const AdminDashboardScreen: React.FC = () => {
       description: "View campus facilities",
       icon: "business-outline",
       color: "#D97706",
-      route: "CampusFacilities",
+      route: "AdminFacilities",
     },
     {
       title: "Service Requests",
