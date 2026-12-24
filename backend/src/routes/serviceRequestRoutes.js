@@ -7,29 +7,27 @@ const {
   getMyServiceRequests,
   getAllServiceRequests,
   getServiceRequestById,
+  addAdminResponse,
   cancelServiceRequest,
   deleteServiceRequest,
 } = require("../controllers/serviceRequestController");
 
-// Authentication middleware.
 const authenticateToken = require("../middleware/authMiddleware");
 const authorizeRoles = require("../middleware/roleMiddleware");
 const validateServiceRequest = require("../validators/serviceRequestValidator");
-
 
 /**
  * @swagger
  * tags:
  *   - name: Service Requests
- *     description: Service request management
+ *     description: Student, Staff and Admin service request management
  */
-
 
 /**
  * @swagger
  * /api/service-requests:
  *   post:
- *     summary: Submit a new service request
+ *     summary: Student or Staff submits a service request
  *     tags: [Service Requests]
  *     security:
  *       - bearerAuth: []
@@ -68,40 +66,37 @@ const validateServiceRequest = require("../validators/serviceRequestValidator");
  *         description: Authentication required
  */
 
-
 /**
  * @swagger
  * /api/service-requests/my:
  *   get:
- *     summary: Get my service requests
+ *     summary: Student or Staff retrieves their own requests
  *     tags: [Service Requests]
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: My service requests retrieved successfully
+ *         description: Personal requests retrieved successfully
  */
-
 
 /**
  * @swagger
  * /api/service-requests/admin/all:
  *   get:
- *     summary: Admin retrieves all service requests
+ *     summary: Admin retrieves all Student and Staff requests
  *     tags: [Service Requests]
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: All service requests retrieved successfully
+ *         description: All requests retrieved successfully
  */
-
 
 /**
  * @swagger
  * /api/service-requests/{id}:
  *   get:
- *     summary: Get service request details and history
+ *     summary: Get request details, history and permitted responses
  *     tags: [Service Requests]
  *     security:
  *       - bearerAuth: []
@@ -113,14 +108,14 @@ const validateServiceRequest = require("../validators/serviceRequestValidator");
  *           type: integer
  *     responses:
  *       200:
- *         description: Request details and history retrieved
+ *         description: Request details retrieved
  *       403:
  *         description: Permission denied
  *       404:
- *         description: Service request not found
+ *         description: Request not found
  *
  *   delete:
- *     summary: Permanently delete my service request
+ *     summary: Student permanently deletes their own request
  *     tags: [Service Requests]
  *     security:
  *       - bearerAuth: []
@@ -132,25 +127,55 @@ const validateServiceRequest = require("../validators/serviceRequestValidator");
  *           type: integer
  *     responses:
  *       200:
- *         description: Service request permanently deleted
- *       400:
- *         description: Invalid request ID
- *       401:
- *         description: Authentication required
+ *         description: Request deleted
  *       403:
  *         description: Cannot delete another user's request
  *       404:
- *         description: Service request not found
- *       500:
- *         description: Server error
+ *         description: Request not found
  */
 
+/**
+ * @swagger
+ * /api/service-requests/{id}/responses:
+ *   post:
+ *     summary: Admin sends a response to a service request
+ *     tags: [Service Requests]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - response_message
+ *             properties:
+ *               response_message:
+ *                 type: string
+ *                 example: Your request has been received and is under review.
+ *     responses:
+ *       201:
+ *         description: Admin response submitted successfully
+ *       400:
+ *         description: Invalid response
+ *       403:
+ *         description: Admin permission required
+ *       404:
+ *         description: Request not found
+ */
 
 /**
  * @swagger
  * /api/service-requests/{id}/cancel:
  *   patch:
- *     summary: Cancel my submitted service request
+ *     summary: Student cancels their own submitted request
  *     tags: [Service Requests]
  *     security:
  *       - bearerAuth: []
@@ -170,7 +195,7 @@ const validateServiceRequest = require("../validators/serviceRequestValidator");
  *                 type: string
  *     responses:
  *       200:
- *         description: Request cancelled successfully
+ *         description: Request cancelled
  *       400:
  *         description: Request cannot be cancelled
  *       403:
@@ -179,58 +204,57 @@ const validateServiceRequest = require("../validators/serviceRequestValidator");
  *         description: Request not found
  */
 
-
-// All service request endpoints require authentication.
+// All routes require authentication.
 router.use(authenticateToken);
 
-
-// Student creates a request.
+// STUDENT AND STAFF: CREATE REQUEST
 router.post(
   "/",
-  authorizeRoles("Student"),
+  authorizeRoles("Student", "Staff"),
   validateServiceRequest,
   createServiceRequest
 );
 
-
-// Student views their own requests.
+// STUDENT AND STAFF: VIEW OWN REQUESTS
 router.get(
   "/my",
-  authorizeRoles("Student"),
+  authorizeRoles("Student", "Staff"),
   getMyServiceRequests
 );
 
-
-// Admin views all requests.
+// ADMIN: VIEW ALL REQUESTS
 router.get(
   "/admin/all",
   authorizeRoles("Admin"),
   getAllServiceRequests
 );
 
+// ADMIN: RESPOND TO A REQUEST
+router.post(
+  "/:id/responses",
+  authorizeRoles("Admin"),
+  addAdminResponse
+);
 
-// Student, assigned Staff, or Admin views request details.
+// STUDENT, ASSIGNED STAFF OR ADMIN: VIEW REQUEST DETAILS
 router.get(
   "/:id",
   authorizeRoles("Student", "Staff", "Admin"),
   getServiceRequestById
 );
 
-
-// Student cancels their own submitted request.
+// STUDENT: CANCEL OWN REQUEST
 router.patch(
   "/:id/cancel",
   authorizeRoles("Student"),
   cancelServiceRequest
 );
 
-
-// Student permanently deletes their own request.
+// STUDENT: DELETE OWN REQUEST
 router.delete(
   "/:id",
   authorizeRoles("Student"),
   deleteServiceRequest
 );
-
 
 module.exports = router;

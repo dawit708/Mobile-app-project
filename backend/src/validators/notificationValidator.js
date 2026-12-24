@@ -1,7 +1,6 @@
-
 const validateCreateNotification = (req, res, next) => {
   const {
-    user_id,
+    role_id,
     title,
     message,
     notification_type,
@@ -9,27 +8,52 @@ const validateCreateNotification = (req, res, next) => {
     related_entity_id,
   } = req.body;
 
-  if (!user_id || !Number.isInteger(Number(user_id)) || Number(user_id) <= 0) {
+  // role_id must be provided.
+  // null means all users.
+  if (role_id === undefined) {
     return res.status(400).json({
       success: false,
-      message: "A valid user_id is required.",
+      message: "Recipient role is required. Use null for all users.",
     });
   }
 
-  if (typeof title !== "string" || !title.trim()) {
+  // Validate role ID
+  if (
+    role_id !== null &&
+    (
+      !Number.isInteger(Number(role_id)) ||
+      Number(role_id) <= 0
+    )
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Recipient role must be a valid positive integer or null.",
+    });
+  }
+
+  // Validate title
+  if (
+    typeof title !== "string" ||
+    !title.trim()
+  ) {
     return res.status(400).json({
       success: false,
       message: "Notification title is required.",
     });
   }
 
-  if (typeof message !== "string" || !message.trim()) {
+  // Validate message
+  if (
+    typeof message !== "string" ||
+    !message.trim()
+  ) {
     return res.status(400).json({
       success: false,
       message: "Notification message is required.",
     });
   }
 
+  // Validate notification type
   if (
     typeof notification_type !== "string" ||
     !notification_type.trim()
@@ -40,6 +64,7 @@ const validateCreateNotification = (req, res, next) => {
     });
   }
 
+  // Validate related entity type
   if (
     related_entity_type !== undefined &&
     related_entity_type !== null &&
@@ -51,19 +76,24 @@ const validateCreateNotification = (req, res, next) => {
     });
   }
 
+  // Validate related entity ID
   if (
     related_entity_id !== undefined &&
     related_entity_id !== null &&
-    (!Number.isInteger(Number(related_entity_id)) ||
-      Number(related_entity_id) <= 0)
+    (
+      !Number.isInteger(Number(related_entity_id)) ||
+      Number(related_entity_id) <= 0
+    )
   ) {
     return res.status(400).json({
       success: false,
-      message: "Related entity ID must be a positive integer.",
+      message: "Related entity ID must be a positive integer or null.",
     });
   }
 
   next();
 };
 
-module.exports = { validateCreateNotification };
+module.exports = {
+  validateCreateNotification,
+};

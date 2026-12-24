@@ -28,6 +28,7 @@ export type RoleTabParamList = {
   Profile: undefined;
 };
 
+
 export type RoleStackParamList = {
   RoleTabs: undefined;
 
@@ -54,9 +55,19 @@ export type RoleStackParamList = {
   CampusFacilities: undefined;
   AdminFacilities: undefined;
 
+  // Student service requests
   MyServiceRequests: undefined;
   CreateServiceRequest: undefined;
+
+  // Admin service request management
+  AdminServiceRequests: undefined;
+
   EmergencyContacts: undefined;
   CampusMap: undefined;
   EventManagement: undefined;
+  StudentFeedback: undefined;
+  AdminFeedback: undefined;
+  AdminEmergencyContacts: undefined;
+  AdminNotifications: undefined;
+  StudentSendNotification: undefined;
 };

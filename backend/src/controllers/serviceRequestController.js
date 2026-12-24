@@ -1,12 +1,17 @@
 
 const pool = require("../config/database");
 
-// Extract the authenticated user's ID from the JWT payload.
+// GET AUTHENTICATED USER ID
 const getAuthenticatedUserId = (req) => {
   return req.user?.user_id ?? req.user?.userId ?? req.user?.id;
 };
 
-// CREATE SERVICE REQUEST
+// VALIDATE POSITIVE INTEGER ID
+const isValidId = (id) => {
+  return Number.isSafeInteger(Number(id)) && Number(id) > 0;
+};
+
+// CREATE SERVICE REQUEST (STUDENT AND STAFF)
 const createServiceRequest = async (req, res) => {
   const userId = getAuthenticatedUserId(req);
 
@@ -22,7 +27,19 @@ const createServiceRequest = async (req, res) => {
   if (!userId) {
     return res.status(401).json({
       success: false,
-      message: "Authenticated user ID is missing from the access token.",
+      message: "Authenticated user ID is missing.",
+    });
+  }
+
+  if (
+    !title?.trim() ||
+    !description?.trim() ||
+    !category_id ||
+    !["low", "normal", "high"].includes(priority)
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Please provide valid request information.",
     });
   }
 
@@ -35,11 +52,11 @@ const createServiceRequest = async (req, res) => {
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // Verify that the service category exists and is active.
     const categoryResult = await client.query(
       `SELECT category_id
        FROM service_categories
-       WHERE category_id = $1 AND is_active = TRUE`,
+       WHERE category_id = $1
+         AND is_active = TRUE`,
       [category_id]
     );
 
@@ -53,30 +70,27 @@ const createServiceRequest = async (req, res) => {
       });
     }
 
-    // Check duplicate client request ID.
+    // Prevent duplicate offline submissions.
     if (client_request_id) {
-      const existingRequest = await client.query(
+      const existingResult = await client.query(
         `SELECT request_id, user_id
          FROM service_requests
          WHERE client_request_id = $1`,
         [client_request_id]
       );
 
-      if (existingRequest.rows.length > 0) {
-        const existing = existingRequest.rows[0];
+      if (existingResult.rows.length > 0) {
+        const existing = existingResult.rows[0];
+
+        await client.query("ROLLBACK");
+        transactionStarted = false;
 
         if (String(existing.user_id) !== String(userId)) {
-          await client.query("ROLLBACK");
-          transactionStarted = false;
-
           return res.status(409).json({
             success: false,
             message: "This client request ID is already in use.",
           });
         }
-
-        await client.query("COMMIT");
-        transactionStarted = false;
 
         return res.status(200).json({
           success: true,
@@ -88,7 +102,6 @@ const createServiceRequest = async (req, res) => {
       }
     }
 
-    // Create service request.
     const insertResult = await client.query(
       `INSERT INTO service_requests (
           client_request_id,
@@ -110,13 +123,12 @@ const createServiceRequest = async (req, res) => {
         description.trim(),
         priority,
         "submitted",
-        location_description || null,
+        location_description?.trim() || null,
       ]
     );
 
     const newRequest = insertResult.rows[0];
 
-    // Record initial request history.
     await client.query(
       `INSERT INTO request_status_history (
           request_id,
@@ -162,14 +174,12 @@ const createServiceRequest = async (req, res) => {
       message: "Failed to create service request.",
     });
   } finally {
-    if (client) {
-      client.release();
-    }
+    if (client) client.release();
   }
 };
 
 
-// GET MY SERVICE REQUESTS
+// GET MY SERVICE REQUESTS (STUDENT AND STAFF)
 const getMyServiceRequests = async (req, res) => {
   try {
     const userId = getAuthenticatedUserId(req);
@@ -184,7 +194,30 @@ const getMyServiceRequests = async (req, res) => {
     const result = await pool.query(
       `SELECT
           sr.*,
-          sc.category_name
+          sc.category_name,
+
+          (
+            SELECT COUNT(*)::INTEGER
+            FROM service_request_responses rr
+            WHERE rr.request_id = sr.request_id
+          ) AS response_count,
+
+          (
+            SELECT rr.response_message
+            FROM service_request_responses rr
+            WHERE rr.request_id = sr.request_id
+            ORDER BY rr.created_at DESC
+            LIMIT 1
+          ) AS latest_admin_response,
+
+          (
+            SELECT rr.created_at
+            FROM service_request_responses rr
+            WHERE rr.request_id = sr.request_id
+            ORDER BY rr.created_at DESC
+            LIMIT 1
+          ) AS latest_response_at
+
        FROM service_requests sr
        LEFT JOIN service_categories sc
          ON sr.category_id = sc.category_id
@@ -210,7 +243,7 @@ const getMyServiceRequests = async (req, res) => {
 };
 
 
-// GET ALL SERVICE REQUESTS (ADMIN)
+// GET ALL SERVICE REQUESTS (ADMIN ONLY)
 const getAllServiceRequests = async (req, res) => {
   try {
     const result = await pool.query(
@@ -218,7 +251,22 @@ const getAllServiceRequests = async (req, res) => {
           sr.*,
           sc.category_name,
           u.full_name AS requester_name,
-          u.email AS requester_email
+          u.email AS requester_email,
+
+          (
+            SELECT COUNT(*)::INTEGER
+            FROM service_request_responses rr
+            WHERE rr.request_id = sr.request_id
+          ) AS response_count,
+
+          (
+            SELECT rr.response_message
+            FROM service_request_responses rr
+            WHERE rr.request_id = sr.request_id
+            ORDER BY rr.created_at DESC
+            LIMIT 1
+          ) AS latest_admin_response
+
        FROM service_requests sr
        LEFT JOIN service_categories sc
          ON sr.category_id = sc.category_id
@@ -244,10 +292,10 @@ const getAllServiceRequests = async (req, res) => {
 };
 
 
-// GET SERVICE REQUEST DETAILS AND HISTORY
+// GET REQUEST DETAILS, HISTORY AND ADMIN RESPONSES
 const getServiceRequestById = async (req, res) => {
   try {
-    const requestId = req.params.id;
+    const requestId = Number(req.params.id);
     const userId = getAuthenticatedUserId(req);
     const userRole = req.user?.role;
 
@@ -255,6 +303,13 @@ const getServiceRequestById = async (req, res) => {
       return res.status(401).json({
         success: false,
         message: "Authenticated user ID is missing.",
+      });
+    }
+
+    if (!isValidId(requestId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service request ID.",
       });
     }
 
@@ -282,12 +337,12 @@ const getServiceRequestById = async (req, res) => {
 
     const request = requestResult.rows[0];
 
-    let allowed =
-      userRole === "Admin" ||
-      String(request.user_id) === String(userId);
+    const isAdmin = userRole === "Admin";
+    const isOwner = String(request.user_id) === String(userId);
 
-    // Staff can access requests assigned to them.
-    if (userRole === "Staff") {
+    let isAssignedStaff = false;
+
+    if (userRole === "Staff" && !isOwner) {
       const assignmentResult = await pool.query(
         `SELECT assignment_id
          FROM request_assignments
@@ -296,10 +351,10 @@ const getServiceRequestById = async (req, res) => {
         [requestId, userId]
       );
 
-      allowed = assignmentResult.rows.length > 0;
+      isAssignedStaff = assignmentResult.rows.length > 0;
     }
 
-    if (!allowed) {
+    if (!isAdmin && !isOwner && !isAssignedStaff) {
       return res.status(403).json({
         success: false,
         message: "You do not have permission to view this request.",
@@ -318,12 +373,37 @@ const getServiceRequestById = async (req, res) => {
       [requestId]
     );
 
+    // Only the Admin and the original requester receive Admin responses.
+    // Assigned Staff can still view the request and its status history.
+    let responses = [];
+
+    if (isAdmin || isOwner) {
+      const responsesResult = await pool.query(
+        `SELECT
+            r.response_id,
+            r.request_id,
+            r.admin_id,
+            r.response_message,
+            r.created_at,
+            u.full_name AS admin_name
+         FROM service_request_responses r
+         JOIN users u
+           ON r.admin_id = u.user_id
+         WHERE r.request_id = $1
+         ORDER BY r.created_at ASC`,
+        [requestId]
+      );
+
+      responses = responsesResult.rows;
+    }
+
     return res.status(200).json({
       success: true,
       message: "Service request details retrieved successfully.",
       data: {
         request,
         history: historyResult.rows,
+        responses,
       },
     });
   } catch (error) {
@@ -337,13 +417,97 @@ const getServiceRequestById = async (req, res) => {
 };
 
 
-// CANCEL SERVICE REQUEST
+// ADMIN RESPONDS TO A SERVICE REQUEST
+const addAdminResponse = async (req, res) => {
+  try {
+    const requestId = Number(req.params.id);
+    const adminId = getAuthenticatedUserId(req);
+    const { response_message } = req.body;
+
+    if (!adminId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authenticated Admin ID is missing.",
+      });
+    }
+
+    if (!isValidId(requestId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service request ID.",
+      });
+    }
+
+    if (
+      typeof response_message !== "string" ||
+      !response_message.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Response message is required.",
+      });
+    }
+
+    if (response_message.trim().length > 5000) {
+      return res.status(400).json({
+        success: false,
+        message: "Response cannot exceed 5000 characters.",
+      });
+    }
+
+    const requestResult = await pool.query(
+      `SELECT request_id
+       FROM service_requests
+       WHERE request_id = $1`,
+      [requestId]
+    );
+
+    if (requestResult.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Service request not found.",
+      });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO service_request_responses (
+          request_id,
+          admin_id,
+          response_message
+       )
+       VALUES ($1, $2, $3)
+       RETURNING
+          response_id,
+          request_id,
+          admin_id,
+          response_message,
+          created_at`,
+      [requestId, adminId, response_message.trim()]
+    );
+
+    return res.status(201).json({
+      success: true,
+      message: "Admin response submitted successfully.",
+      data: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Add Admin response error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to submit Admin response.",
+    });
+  }
+};
+
+
+// CANCEL MY SERVICE REQUEST (STUDENT ROUTE)
 const cancelServiceRequest = async (req, res) => {
   let client;
   let transactionStarted = false;
 
   try {
-    const requestId = req.params.id;
+    const requestId = Number(req.params.id);
     const userId = getAuthenticatedUserId(req);
 
     if (!userId) {
@@ -353,12 +517,18 @@ const cancelServiceRequest = async (req, res) => {
       });
     }
 
+    if (!isValidId(requestId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service request ID.",
+      });
+    }
+
     client = await pool.connect();
 
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // Lock the request.
     const requestResult = await client.query(
       `SELECT *
        FROM service_requests
@@ -399,7 +569,6 @@ const cancelServiceRequest = async (req, res) => {
       });
     }
 
-    // Update status.
     const updateResult = await client.query(
       `UPDATE service_requests
        SET status = 'cancelled',
@@ -409,7 +578,6 @@ const cancelServiceRequest = async (req, res) => {
       [requestId]
     );
 
-    // Record cancellation history.
     await client.query(
       `INSERT INTO request_status_history (
           request_id,
@@ -448,14 +616,12 @@ const cancelServiceRequest = async (req, res) => {
       message: "Failed to cancel service request.",
     });
   } finally {
-    if (client) {
-      client.release();
-    }
+    if (client) client.release();
   }
 };
 
 
-// PERMANENTLY DELETE MY SERVICE REQUEST
+// PERMANENTLY DELETE MY SERVICE REQUEST (STUDENT ROUTE)
 const deleteServiceRequest = async (req, res) => {
   let client;
   let transactionStarted = false;
@@ -471,7 +637,7 @@ const deleteServiceRequest = async (req, res) => {
       });
     }
 
-    if (!Number.isInteger(requestId) || requestId <= 0) {
+    if (!isValidId(requestId)) {
       return res.status(400).json({
         success: false,
         message: "Invalid service request ID.",
@@ -483,7 +649,6 @@ const deleteServiceRequest = async (req, res) => {
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // Find and lock the request.
     const requestResult = await client.query(
       `SELECT request_id, user_id
        FROM service_requests
@@ -504,7 +669,6 @@ const deleteServiceRequest = async (req, res) => {
 
     const request = requestResult.rows[0];
 
-    // Students can delete only their own requests.
     if (String(request.user_id) !== String(userId)) {
       await client.query("ROLLBACK");
       transactionStarted = false;
@@ -515,24 +679,12 @@ const deleteServiceRequest = async (req, res) => {
       });
     }
 
-    // Permanently delete the request.
-    // Related database records are deleted using ON DELETE CASCADE.
     const deleteResult = await client.query(
       `DELETE FROM service_requests
        WHERE request_id = $1
        RETURNING request_id`,
       [requestId]
     );
-
-    if (deleteResult.rows.length === 0) {
-      await client.query("ROLLBACK");
-      transactionStarted = false;
-
-      return res.status(404).json({
-        success: false,
-        message: "Service request could not be deleted.",
-      });
-    }
 
     await client.query("COMMIT");
     transactionStarted = false;
@@ -541,7 +693,7 @@ const deleteServiceRequest = async (req, res) => {
       success: true,
       message: "Service request permanently deleted successfully.",
       data: {
-        request_id: requestId,
+        request_id: deleteResult.rows[0].request_id,
       },
     });
   } catch (error) {
@@ -556,9 +708,7 @@ const deleteServiceRequest = async (req, res) => {
       message: "Failed to delete service request.",
     });
   } finally {
-    if (client) {
-      client.release();
-    }
+    if (client) client.release();
   }
 };
 
@@ -568,6 +718,7 @@ module.exports = {
   getMyServiceRequests,
   getAllServiceRequests,
   getServiceRequestById,
+  addAdminResponse,
   cancelServiceRequest,
   deleteServiceRequest,
 };

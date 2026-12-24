@@ -1,3 +1,4 @@
+
 import React, {
   useCallback,
   useEffect,
@@ -24,6 +25,8 @@ import { useSelector } from "react-redux";
 
 import studentDashboardApi, {
   ServiceRequest,
+  ServiceRequestDetails,
+  AdminResponse,
 } from "../../api/studentDashboardApi";
 
 import { RootState } from "../../store/store";
@@ -126,10 +129,27 @@ const MyServiceRequestsScreen: React.FC = () => {
   const [selectedFilter, setSelectedFilter] =
     useState<FilterType>("all");
 
+  // DELETE MODAL STATE
   const [selectedRequest, setSelectedRequest] =
     useState<ServiceRequest | null>(null);
 
   const [deleting, setDeleting] = useState(false);
+
+  // ADMIN RESPONSE DETAILS STATE
+  const [detailsVisible, setDetailsVisible] = useState(false);
+
+  const [detailsLoading, setDetailsLoading] = useState(false);
+
+  const [detailsError, setDetailsError] = useState("");
+
+  const [requestDetails, setRequestDetails] =
+    useState<ServiceRequestDetails | null>(null);
+
+  const [detailsRequestTitle, setDetailsRequestTitle] =
+    useState("");
+
+  const [detailsRequestId, setDetailsRequestId] =
+    useState<number | null>(null);
 
   const [feedback, setFeedback] = useState<{
     type: FeedbackType;
@@ -184,6 +204,70 @@ const MyServiceRequestsScreen: React.FC = () => {
     setFeedback({ type, message });
   };
 
+  // OPEN ADMIN RESPONSE DETAILS
+  const openRequestDetails = async (request: ServiceRequest) => {
+    if (!accessToken) {
+      showFeedback(
+        "error",
+        "Your session has expired. Please log in again."
+      );
+      return;
+    }
+
+    setDetailsRequestTitle(request.title);
+    setDetailsRequestId(request.request_id);
+    setRequestDetails(null);
+    setDetailsError("");
+    setDetailsVisible(true);
+    setDetailsLoading(true);
+
+    try {
+      const response =
+        await studentDashboardApi.getServiceRequestDetails(
+          accessToken,
+          request.request_id
+        );
+
+      setRequestDetails(response);
+    } catch (err: any) {
+      setDetailsError(getErrorMessage(err));
+    } finally {
+      setDetailsLoading(false);
+    }
+  };
+
+  // CLOSE DETAILS MODAL
+  const closeDetailsModal = () => {
+    if (detailsLoading) return;
+
+    setDetailsVisible(false);
+    setRequestDetails(null);
+    setDetailsError("");
+    setDetailsRequestId(null);
+  };
+
+  // RETRY LOADING DETAILS
+  const retryLoadDetails = async () => {
+    if (!accessToken || detailsRequestId === null) return;
+
+    setDetailsLoading(true);
+    setDetailsError("");
+
+    try {
+      const response =
+        await studentDashboardApi.getServiceRequestDetails(
+          accessToken,
+          detailsRequestId
+        );
+
+      setRequestDetails(response);
+    } catch (err: any) {
+      setDetailsError(getErrorMessage(err));
+    } finally {
+      setDetailsLoading(false);
+    }
+  };
+
   // OPEN DELETE MODAL
   const openDeleteModal = (request: ServiceRequest) => {
     setFeedback(null);
@@ -229,7 +313,6 @@ const MyServiceRequestsScreen: React.FC = () => {
         );
       }
 
-      // Remove the deleted request from the screen.
       setRequests((previousRequests) =>
         previousRequests.filter(
           (request) => request.request_id !== requestId
@@ -246,10 +329,7 @@ const MyServiceRequestsScreen: React.FC = () => {
     } catch (err: any) {
       setSelectedRequest(null);
 
-      showFeedback(
-        "error",
-        getErrorMessage(err)
-      );
+      showFeedback("error", getErrorMessage(err));
     } finally {
       setDeleting(false);
     }
@@ -277,6 +357,40 @@ const MyServiceRequestsScreen: React.FC = () => {
       return matchesFilter && matchesSearch;
     });
   }, [requests, selectedFilter, search]);
+
+  // ADMIN RESPONSE CARD
+  const renderAdminResponse = (item: AdminResponse) => {
+    return (
+      <View
+        key={item.response_id}
+        style={styles.responseCard}
+      >
+        <View style={styles.responseHeader}>
+          <View style={styles.adminIcon}>
+            <Ionicons
+              name="shield-checkmark"
+              size={20}
+              color="#15803D"
+            />
+          </View>
+
+          <View style={styles.responseAdminInfo}>
+            <Text style={styles.responseAdminName}>
+              {item.admin_name || "University Administration"}
+            </Text>
+
+            <Text style={styles.responseDate}>
+              {formatDate(item.created_at)}
+            </Text>
+          </View>
+        </View>
+
+        <Text style={styles.responseMessage}>
+          {item.response_message}
+        </Text>
+      </View>
+    );
+  };
 
   // REQUEST CARD
   const renderRequest = ({
@@ -398,6 +512,29 @@ const MyServiceRequestsScreen: React.FC = () => {
           </Text>
         </View>
 
+        {/* VIEW ADMIN RESPONSE BUTTON */}
+        <TouchableOpacity
+          style={styles.detailsButton}
+          onPress={() => openRequestDetails(item)}
+          activeOpacity={0.75}
+        >
+          <Ionicons
+            name="chatbox-ellipses-outline"
+            size={18}
+            color={COLORS.primary}
+          />
+
+          <Text style={styles.detailsButtonText}>
+            View Admin Response
+          </Text>
+
+          <Ionicons
+            name="chevron-forward"
+            size={17}
+            color={COLORS.primary}
+          />
+        </TouchableOpacity>
+
         {/* DELETE BUTTON */}
         <TouchableOpacity
           style={styles.deleteButton}
@@ -472,7 +609,6 @@ const MyServiceRequestsScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* ONE VERTICAL FLATLIST FOR THE ENTIRE PAGE */}
       <FlatList
         data={error ? [] : filteredRequests}
         keyExtractor={(item) => String(item.request_id)}
@@ -533,7 +669,7 @@ const MyServiceRequestsScreen: React.FC = () => {
               </Text>
             </TouchableOpacity>
 
-            {/* SUCCESS / ERROR FEEDBACK */}
+            {/* FEEDBACK */}
             {feedback && (
               <View
                 style={[
@@ -692,6 +828,182 @@ const MyServiceRequestsScreen: React.FC = () => {
         }
         ListEmptyComponent={error ? undefined : renderEmpty}
       />
+
+      {/* ADMIN RESPONSE DETAILS MODAL */}
+      <Modal
+        visible={detailsVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={closeDetailsModal}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.detailsModalCard}>
+            {/* MODAL HEADER */}
+            <View style={styles.detailsModalHeader}>
+              <View style={styles.detailsHeaderIcon}>
+                <Ionicons
+                  name="chatbubbles-outline"
+                  size={25}
+                  color={COLORS.primary}
+                />
+              </View>
+
+              <View style={styles.detailsHeaderText}>
+                <Text style={styles.detailsModalTitle}>
+                  Admin Response
+                </Text>
+
+                <Text style={styles.detailsModalSubtitle}>
+                  {detailsRequestTitle}
+                  {detailsRequestId !== null
+                    ? ` • Request #${detailsRequestId}`
+                    : ""}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                onPress={closeDetailsModal}
+                disabled={detailsLoading}
+                style={styles.closeDetailsButton}
+              >
+                <Ionicons
+                  name="close"
+                  size={23}
+                  color={COLORS.textSecondary}
+                />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.divider} />
+
+            {/* LOADING */}
+            {detailsLoading ? (
+              <View style={styles.detailsLoading}>
+                <ActivityIndicator
+                  size="large"
+                  color={COLORS.primary}
+                />
+
+                <Text style={styles.loadingText}>
+                  Loading Admin responses...
+                </Text>
+              </View>
+            ) : detailsError ? (
+              /* ERROR */
+              <View style={styles.detailsEmpty}>
+                <Ionicons
+                  name="cloud-offline-outline"
+                  size={43}
+                  color="#DC2626"
+                />
+
+                <Text style={styles.detailsEmptyTitle}>
+                  Unable to Load Response
+                </Text>
+
+                <Text style={styles.detailsEmptyText}>
+                  {detailsError}
+                </Text>
+
+                <TouchableOpacity
+                  style={styles.retryButton}
+                  onPress={retryLoadDetails}
+                >
+                  <Text style={styles.retryText}>
+                    Try Again
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.detailsScrollContent}
+              >
+                {/* REQUEST INFORMATION */}
+                <View style={styles.detailsRequestBox}>
+                  <Text style={styles.detailsSectionTitle}>
+                    Your Request
+                  </Text>
+
+                  <Text style={styles.detailsRequestName}>
+                    {requestDetails?.request?.title ||
+                      detailsRequestTitle}
+                  </Text>
+
+                  <Text style={styles.detailsRequestDescription}>
+                    {requestDetails?.request?.description ||
+                      "No description available."}
+                  </Text>
+                </View>
+
+                {/* ADMIN RESPONSES */}
+                <View style={styles.responseSectionHeader}>
+                  <Text style={styles.detailsSectionTitle}>
+                    Responses from Administration
+                  </Text>
+
+                  <View style={styles.responseCountBadge}>
+                    <Text style={styles.responseCountText}>
+                      {requestDetails?.responses?.length || 0}
+                    </Text>
+                  </View>
+                </View>
+
+                {requestDetails?.responses &&
+                requestDetails.responses.length > 0 ? (
+                  requestDetails.responses.map(
+                    (response) =>
+                      renderAdminResponse(response)
+                  )
+                ) : (
+                  <View style={styles.detailsEmpty}>
+                    <View style={styles.noResponseIcon}>
+                      <Ionicons
+                        name="mail-open-outline"
+                        size={35}
+                        color={COLORS.textSecondary}
+                      />
+                    </View>
+
+                    <Text style={styles.detailsEmptyTitle}>
+                      No Admin Response Yet
+                    </Text>
+
+                    <Text style={styles.detailsEmptyText}>
+                      The administration has not sent a response
+                      to this request yet. Please check again later.
+                    </Text>
+                  </View>
+                )}
+
+                <View style={styles.responseNotice}>
+                  <Ionicons
+                    name="information-circle-outline"
+                    size={19}
+                    color={COLORS.primary}
+                  />
+
+                  <Text style={styles.responseNoticeText}>
+                    New responses from the administration will
+                    appear here when they are available.
+                  </Text>
+                </View>
+              </ScrollView>
+            )}
+
+            {/* CLOSE BUTTON */}
+            <TouchableOpacity
+              style={styles.detailsCloseButton}
+              onPress={closeDetailsModal}
+              disabled={detailsLoading}
+            >
+              <Text style={styles.detailsCloseButtonText}>
+                Close
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* DELETE CONFIRMATION MODAL */}
       <Modal
@@ -1087,6 +1399,27 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
 
+  // VIEW DETAILS BUTTON
+  detailsButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 9,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    backgroundColor: "#2563EB10",
+    borderRadius: 10,
+    paddingVertical: 12,
+    marginTop: SPACING.md,
+  },
+
+  detailsButtonText: {
+    color: COLORS.primary,
+    fontSize: 13,
+    fontWeight: "700",
+    flex: 1,
+  },
+
   // DELETE BUTTON
   deleteButton: {
     flexDirection: "row",
@@ -1098,7 +1431,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FEF2F2",
     borderRadius: 10,
     paddingVertical: 12,
-    marginTop: SPACING.md,
+    marginTop: SPACING.sm,
   },
 
   deleteButtonText: {
@@ -1179,7 +1512,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 
-  // DELETE MODAL
+  // MODAL OVERLAY
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(15, 23, 42, 0.60)",
@@ -1188,6 +1521,221 @@ const styles = StyleSheet.create({
     padding: 20,
   },
 
+  // ADMIN DETAILS MODAL
+  detailsModalCard: {
+    width: "100%",
+    maxWidth: 500,
+    maxHeight: "85%",
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    padding: 20,
+  },
+
+  detailsModalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+  },
+
+  detailsHeaderIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: "#2563EB15",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  detailsHeaderText: {
+    flex: 1,
+  },
+
+  detailsModalTitle: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: COLORS.textPrimary,
+  },
+
+  detailsModalSubtitle: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    marginTop: 4,
+  },
+
+  closeDetailsButton: {
+    padding: 5,
+  },
+
+  detailsLoading: {
+    minHeight: 220,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  detailsScrollContent: {
+    paddingBottom: 12,
+  },
+
+  detailsRequestBox: {
+    backgroundColor: COLORS.background,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 18,
+  },
+
+  detailsSectionTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+
+  detailsRequestName: {
+    color: COLORS.textPrimary,
+    fontSize: 14,
+    fontWeight: "700",
+    marginTop: 10,
+  },
+
+  detailsRequestDescription: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    lineHeight: 20,
+    marginTop: 7,
+  },
+
+  responseSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+
+  responseCountBadge: {
+    minWidth: 27,
+    height: 27,
+    borderRadius: 14,
+    backgroundColor: "#2563EB15",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 7,
+  },
+
+  responseCountText: {
+    color: COLORS.primary,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+
+  responseCard: {
+    backgroundColor: "#F0FDF4",
+    borderColor: "#BBF7D0",
+    borderWidth: 1,
+    borderRadius: 13,
+    padding: 14,
+    marginBottom: 11,
+  },
+
+  responseHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+
+  adminIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: "#DCFCE7",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  responseAdminInfo: {
+    flex: 1,
+    marginLeft: 10,
+  },
+
+  responseAdminName: {
+    color: "#166534",
+    fontSize: 13,
+    fontWeight: "800",
+  },
+
+  responseDate: {
+    color: "#15803D",
+    fontSize: 11,
+    marginTop: 4,
+  },
+
+  responseMessage: {
+    color: "#14532D",
+    fontSize: 13,
+    lineHeight: 21,
+  },
+
+  detailsEmpty: {
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 22,
+  },
+
+  noResponseIcon: {
+    width: 65,
+    height: 65,
+    borderRadius: 22,
+    backgroundColor: COLORS.background,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  detailsEmptyTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 14,
+    fontWeight: "800",
+    textAlign: "center",
+    marginTop: 13,
+  },
+
+  detailsEmptyText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    lineHeight: 19,
+    textAlign: "center",
+    marginTop: 8,
+  },
+
+  responseNotice: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    backgroundColor: "#EFF6FF",
+    borderRadius: 10,
+    padding: 12,
+    gap: 9,
+    marginTop: 8,
+  },
+
+  responseNoticeText: {
+    flex: 1,
+    color: "#1E40AF",
+    fontSize: 11,
+    lineHeight: 18,
+  },
+
+  detailsCloseButton: {
+    backgroundColor: COLORS.primary,
+    borderRadius: 10,
+    paddingVertical: 13,
+    alignItems: "center",
+    marginTop: 12,
+  },
+
+  detailsCloseButtonText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "800",
+  },
+
+  // DELETE MODAL
   modalCard: {
     width: "100%",
     maxWidth: 430,

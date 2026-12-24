@@ -43,6 +43,23 @@ export interface ServiceRequest {
   category_name?: string | null;
 }
 
+// ADMIN RESPONSE
+export interface AdminResponse {
+  response_id: number;
+  request_id: number;
+  admin_id: number;
+  response_message: string;
+  created_at: string;
+  admin_name?: string;
+}
+
+// SERVICE REQUEST DETAILS
+export interface ServiceRequestDetails {
+  request: ServiceRequest;
+  history: any[];
+  responses: AdminResponse[];
+}
+
 // SERVICE CATEGORY
 export interface ServiceCategory {
   category_id: number;
@@ -72,6 +89,41 @@ export interface CreateServiceRequestPayload {
   priority: "low" | "normal" | "high";
   location_description?: string;
   client_request_id?: string;
+}
+
+// ==========================================
+// STUDENT FEEDBACK
+// ==========================================
+
+export type FeedbackType =
+  | "general"
+  | "suggestion"
+  | "complaint"
+  | "other";
+
+export type FeedbackStatus =
+  | "submitted"
+  | "under_review"
+  | "responded"
+  | "closed";
+
+export interface Feedback {
+  feedback_id: number;
+  user_id: number;
+  subject: string;
+  message: string;
+  feedback_type: FeedbackType;
+  status: FeedbackStatus;
+  admin_response?: string | null;
+  responded_by?: number | null;
+  responded_at?: string | null;
+  created_at: string;
+}
+
+export interface CreateFeedbackPayload {
+  subject: string;
+  message: string;
+  feedback_type: FeedbackType;
 }
 
 // PAGINATED RESPONSE
@@ -117,13 +169,37 @@ interface CreateServiceRequestResponse {
   data: ServiceRequest;
 }
 
+// SERVICE REQUEST DETAILS RESPONSE
+interface ServiceRequestDetailsResponse {
+  success: boolean;
+  message: string;
+  data: ServiceRequestDetails;
+}
+
+// FEEDBACK LIST RESPONSE
+interface FeedbackListResponse {
+  success: boolean;
+  count: number;
+  data: Feedback[];
+}
+
+// CREATE FEEDBACK RESPONSE
+interface CreateFeedbackResponse {
+  success: boolean;
+  message: string;
+  data: Feedback;
+}
+
 // DASHBOARD LIST
 export interface DashboardList<T> {
   items: T[];
   total: number;
 }
 
+// ==========================================
 // API METHODS
+// ==========================================
+
 const studentDashboardApi = {
   // GET ANNOUNCEMENTS
   async getAnnouncements(
@@ -207,6 +283,24 @@ const studentDashboardApi = {
     return response.data.data;
   },
 
+  // GET SERVICE REQUEST DETAILS INCLUDING ADMIN RESPONSES
+  async getServiceRequestDetails(
+    accessToken: string,
+    requestId: number
+  ): Promise<ServiceRequestDetails> {
+    const response =
+      await apiClient.get<ServiceRequestDetailsResponse>(
+        `/service-requests/${requestId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      );
+
+    return response.data.data;
+  },
+
   // GET ACTIVE SERVICE CATEGORIES
   async getServiceCategories(
     accessToken: string
@@ -253,6 +347,46 @@ const studentDashboardApi = {
     return response.data.data.filter(
       (contact) => contact.is_active
     );
+  },
+
+  // ==========================================
+  // STUDENT FEEDBACK API
+  // ==========================================
+
+  // SUBMIT STUDENT FEEDBACK
+  async createFeedback(
+    accessToken: string,
+    payload: CreateFeedbackPayload
+  ): Promise<Feedback> {
+    const response =
+      await apiClient.post<CreateFeedbackResponse>(
+        "/feedback",
+        payload,
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      );
+
+    return response.data.data;
+  },
+
+  // GET ONLY THE LOGGED-IN STUDENT'S FEEDBACK
+  async getMyFeedback(
+    accessToken: string
+  ): Promise<Feedback[]> {
+    const response =
+      await apiClient.get<FeedbackListResponse>(
+        "/feedback/my",
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      );
+
+    return response.data.data;
   },
 };
 

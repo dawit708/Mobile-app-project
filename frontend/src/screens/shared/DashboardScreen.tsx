@@ -74,6 +74,12 @@ const studentFeatures = [
     color: "#D97706",
   },
   {
+  title: "Student Feedback",
+  description: "Submit feedback and view admin responses",
+  icon: "chatbubble-ellipses-outline" as const,
+  color: "#0F766E",
+},
+  {
     title: "Emergency Contacts",
     description: "Important contact information",
     icon: "call-outline" as const,
@@ -85,6 +91,12 @@ const studentFeatures = [
     icon: "notifications-outline" as const,
     color: "#9333EA",
   },
+  {
+  title: "Contact Administration",
+  description: "Send messages to university administrators",
+  icon: "mail-outline" as const,
+  color: "#2563EB",
+},
   {
     title: "Injibara University Campus Map",
     description: "Find buildings and campus locations",
@@ -276,7 +288,9 @@ const DashboardScreen: React.FC<DashboardScreenProps> = ({ role }) => {
  const goToCampusMap = () => {
   (navigation.getParent() as any)?.navigate("CampusMap");
 };
-
+const goToStudentFeedback = () => {
+  (navigation.getParent() as any)?.navigate("StudentFeedback");
+};
   const goToClubs = () => {
     (navigation.getParent() as any)?.navigate("Clubs");
   };
@@ -289,7 +303,11 @@ const DashboardScreen: React.FC<DashboardScreenProps> = ({ role }) => {
   const goToMyServiceRequests = () => {
     (navigation.getParent() as any)?.navigate("MyServiceRequests");
   };
-
+const goToContactAdministration = () => {
+  (navigation.getParent() as any)?.navigate(
+    "StudentSendNotification"
+  );
+};
  const goToEmergencyContacts = () => {
   (navigation.getParent() as any)?.navigate("EmergencyContacts");
 };
@@ -309,10 +327,12 @@ const goToNotifications = () => {
 
       case "Campus Facilities":
         return goToCampusFacilities;
-
+    case "Student Feedback":
+      return goToStudentFeedback;
       case "Service Requests":
         return goToMyServiceRequests;
-
+case "Contact Administration":
+  return goToContactAdministration;
       case "Injibara University Campus Map":
         return goToCampusMap;
  case "Emergency Contacts":

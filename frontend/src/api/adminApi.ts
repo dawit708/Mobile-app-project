@@ -16,7 +16,6 @@ export type AnnouncementStatus =
   | "published";
 
 export const adminAnnouncementApi = {
-  // Get all announcements
   getAll: (params: {
     page?: number;
     limit?: number;
@@ -26,11 +25,9 @@ export const adminAnnouncementApi = {
   } = {}) =>
     apiClient.get("/announcements", { params }),
 
-  // Get announcement by ID
   getById: (id: number) =>
     apiClient.get(`/announcements/${id}`),
 
-  // Create announcement
   create: (data: {
     title: string;
     content: string;
@@ -41,7 +38,6 @@ export const adminAnnouncementApi = {
   }) =>
     apiClient.post("/announcements", data),
 
-  // Update announcement
   update: (
     id: number,
     data: {
@@ -55,7 +51,6 @@ export const adminAnnouncementApi = {
   ) =>
     apiClient.patch(`/announcements/${id}`, data),
 
-  // Delete announcement
   delete: (id: number) =>
     apiClient.delete(`/announcements/${id}`),
 };
@@ -71,7 +66,6 @@ export type EventStatus =
   | "completed";
 
 export const adminEventApi = {
-  // Get all events
   getAll: (params: {
     page?: number;
     limit?: number;
@@ -80,11 +74,9 @@ export const adminEventApi = {
   } = {}) =>
     apiClient.get("/events", { params }),
 
-  // Get event by ID
   getById: (id: number) =>
     apiClient.get(`/events/${id}`),
 
-  // Create event
   create: (data: {
     title: string;
     description?: string;
@@ -98,7 +90,6 @@ export const adminEventApi = {
   }) =>
     apiClient.post("/events", data),
 
-  // Update event
   update: (
     id: number,
     data: {
@@ -115,7 +106,6 @@ export const adminEventApi = {
   ) =>
     apiClient.put(`/events/${id}`, data),
 
-  // Delete event
   delete: (id: number) =>
     apiClient.delete(`/events/${id}`),
 };
@@ -125,7 +115,6 @@ export const adminEventApi = {
 // ======================================
 
 export const adminClubApi = {
-  // Get all clubs, including inactive clubs
   getAll: (params: {
     page?: number;
     limit?: number;
@@ -135,11 +124,9 @@ export const adminClubApi = {
   } = {}) =>
     apiClient.get("/clubs/admin/all", { params }),
 
-  // Get club by ID
   getById: (id: number) =>
     apiClient.get(`/clubs/${id}`),
 
-  // Create club
   create: (data: {
     club_name: string;
     description?: string;
@@ -150,7 +137,6 @@ export const adminClubApi = {
   }) =>
     apiClient.post("/clubs", data),
 
-  // Update club
   update: (
     id: number,
     data: {
@@ -164,21 +150,17 @@ export const adminClubApi = {
   ) =>
     apiClient.put(`/clubs/${id}`, data),
 
-  // Delete club
   delete: (id: number) =>
     apiClient.delete(`/clubs/${id}`),
 
-  // Get club membership requests
   getMemberships: (clubId: number) =>
     apiClient.get(`/clubs/${clubId}/memberships`),
 
-  // Approve membership request
   approveMembership: (membershipId: number) =>
     apiClient.patch(
       `/clubs/memberships/${membershipId}/approve`
     ),
 
-  // Reject membership request
   rejectMembership: (membershipId: number) =>
     apiClient.delete(
       `/clubs/memberships/${membershipId}/reject`
@@ -190,7 +172,6 @@ export const adminClubApi = {
 // ======================================
 
 export const adminFacilityApi = {
-  // Get all facilities
   getAll: (params: {
     page?: number;
     limit?: number;
@@ -200,11 +181,9 @@ export const adminFacilityApi = {
   } = {}) =>
     apiClient.get("/facilities/admin/all", { params }),
 
-  // Get facility by ID
   getById: (id: number) =>
     apiClient.get(`/facilities/${id}`),
 
-  // Create facility
   create: (data: {
     facility_name: string;
     description?: string;
@@ -220,7 +199,6 @@ export const adminFacilityApi = {
   }) =>
     apiClient.post("/facilities", data),
 
-  // Update facility
   update: (
     id: number,
     data: {
@@ -239,7 +217,6 @@ export const adminFacilityApi = {
   ) =>
     apiClient.put(`/facilities/${id}`, data),
 
-  // Delete facility
   delete: (id: number) =>
     apiClient.delete(`/facilities/${id}`),
 };
@@ -249,7 +226,6 @@ export const adminFacilityApi = {
 // ======================================
 
 export const adminServiceRequestApi = {
-  // Get all service requests
   getAll: (params: {
     page?: number;
     limit?: number;
@@ -258,7 +234,6 @@ export const adminServiceRequestApi = {
   } = {}) =>
     apiClient.get("/service-requests/admin/all", { params }),
 
-  // Get service request details
   getById: (id: number) =>
     apiClient.get(`/service-requests/${id}`),
 };
@@ -273,15 +248,12 @@ export type FeedbackStatus =
   | "closed";
 
 export const adminFeedbackApi = {
-  // Get all feedback
   getAll: () =>
     apiClient.get("/feedback/admin/all"),
 
-  // Get feedback details
   getById: (id: number) =>
     apiClient.get(`/feedback/${id}`),
 
-  // Update feedback status and response
   updateStatus: (
     id: number,
     data: {
@@ -297,15 +269,12 @@ export const adminFeedbackApi = {
 // ======================================
 
 export const adminEmergencyContactApi = {
-  // Get all emergency contacts
   getAll: () =>
     apiClient.get("/emergency-contacts/admin/all"),
 
-  // Get emergency contact by ID
   getById: (id: number) =>
     apiClient.get(`/emergency-contacts/${id}`),
 
-  // Create emergency contact
   create: (data: {
     contact_name: string;
     phone_number: string;
@@ -316,7 +285,6 @@ export const adminEmergencyContactApi = {
   }) =>
     apiClient.post("/emergency-contacts", data),
 
-  // Update emergency contact
   update: (
     id: number,
     data: {
@@ -330,7 +298,6 @@ export const adminEmergencyContactApi = {
   ) =>
     apiClient.patch(`/emergency-contacts/${id}`, data),
 
-  // Deactivate emergency contact
   deactivate: (id: number) =>
     apiClient.delete(`/emergency-contacts/${id}`),
 };
@@ -339,16 +306,59 @@ export const adminEmergencyContactApi = {
 // NOTIFICATIONS
 // ======================================
 
+// Role IDs from your PostgreSQL roles table:
+//
+// 1 = Student
+// 2 = Staff
+// 3 = Admin
+// 4 = Guest
+// null = All roles
+
+export type NotificationRoleId = 1 | 2 | 3 | 4;
+
+export type NotificationType =
+  | "announcement"
+  | "event"
+  | "service_request"
+  | "feedback"
+  | "general"
+  | "emergency";
+
+// Notification response from the database
+export interface AdminNotification {
+  notification_id: number;
+  user_id: number;
+  title: string;
+  message: string;
+  notification_type: NotificationType;
+  related_entity_type: string | null;
+  related_entity_id: number | null;
+  is_read: boolean;
+  read_at: string | null;
+  created_at: string;
+}
+
+// Data sent by Admin
+export interface CreateAdminNotificationData {
+  // null means all roles
+  role_id: NotificationRoleId | null;
+
+  title: string;
+  message: string;
+  notification_type: NotificationType;
+
+  related_entity_type?: string | null;
+  related_entity_id?: number | null;
+}
+
+// ======================================
+// ADMIN NOTIFICATION API
+// ======================================
+
 export const adminNotificationApi = {
-  // Create notification for a specific user
-  create: (data: {
-    user_id: number;
-    title: string;
-    message: string;
-    notification_type: string;
-    related_entity_type?: string | null;
-    related_entity_id?: number | null;
-  }) =>
+  // Send notification to a selected role
+  // Requires backend support for role_id.
+  create: (data: CreateAdminNotificationData) =>
     apiClient.post("/notifications", data),
 
   // Get logged-in Admin's own notifications
@@ -358,4 +368,16 @@ export const adminNotificationApi = {
   // Get logged-in Admin's unread notifications
   getUnread: () =>
     apiClient.get("/notifications/unread"),
+
+  // Mark one notification as read
+  markAsRead: (id: number) =>
+    apiClient.patch(`/notifications/${id}/read`),
+
+  // Mark all notifications as read
+  markAllAsRead: () =>
+    apiClient.patch("/notifications/read-all"),
+
+  // Delete one notification
+  delete: (id: number) =>
+    apiClient.delete(`/notifications/${id}`),
 };

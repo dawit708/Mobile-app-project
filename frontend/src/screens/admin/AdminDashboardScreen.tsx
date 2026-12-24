@@ -37,6 +37,12 @@ const AdminDashboardScreen: React.FC = () => {
     (state: RootState) => state.auth.user
   );
 
+  const handleGoBack = () => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    }
+  };
+
   const modules: ModuleItem[] = [
     {
       title: "Announcements",
@@ -61,39 +67,39 @@ const AdminDashboardScreen: React.FC = () => {
     },
     {
       title: "Facilities",
-      description: "View campus facilities",
+      description: "Manage campus facilities",
       icon: "business-outline",
       color: "#D97706",
       route: "AdminFacilities",
     },
     {
       title: "Service Requests",
-      description: "Review submitted requests",
+      description: "Review and manage submitted service requests",
       icon: "clipboard-outline",
       color: "#0891B2",
-      route: "MyServiceRequests",
+      route: "AdminServiceRequests",
     },
     {
       title: "Feedback",
-      description: "View university feedback",
+      description: "Review student feedback and respond to submissions",
       icon: "chatbubbles-outline",
       color: "#DB2777",
-      route: "Notifications",
+      route: "AdminFeedback",
     },
     {
       title: "Emergency Contacts",
-      description: "View emergency contacts",
+      description: "Add, edit, and manage campus emergency contacts",
       icon: "call-outline",
       color: "#DC2626",
-      route: "EmergencyContacts",
+      route: "AdminEmergencyContacts",
     },
     {
-      title: "Notifications",
-      description: "View your notifications",
-      icon: "notifications-outline",
-      color: "#7C3AED",
-      route: "Notifications",
-    },
+  title: "Notifications",
+  description: "Send notifications to students, staff, admins, and all users",
+  icon: "notifications-outline",
+  color: "#7C3AED",
+  route: "AdminNotifications",
+},
   ];
 
   const styles = createStyles(colors);
@@ -107,6 +113,24 @@ const AdminDashboardScreen: React.FC = () => {
       {/* WELCOME SECTION */}
 
       <View style={styles.welcomeCard}>
+
+        {/* GO BACK BUTTON */}
+        <Pressable
+          onPress={handleGoBack}
+          style={({ pressed }) => [
+            styles.backButton,
+            pressed && styles.backButtonPressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Ionicons
+            name="arrow-back"
+            size={23}
+            color="#FFFFFF"
+          />
+        </Pressable>
+
         <View style={styles.welcomeText}>
           <Text style={styles.welcomeLabel}>
             ADMINISTRATION PANEL
@@ -187,9 +211,9 @@ const AdminDashboardScreen: React.FC = () => {
               styles.moduleCard,
               pressed && styles.pressedCard,
             ]}
-            onPress={() =>
-              navigation.navigate(item.route as never)
-            }
+           onPress={() => {
+  navigation.navigate(item.route as never);
+}}
           >
             <View
               style={[
@@ -266,6 +290,21 @@ const createStyles = (colors: any) =>
       alignItems: "center",
       justifyContent: "space-between",
       marginBottom: 22,
+    },
+
+    backButton: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: "#FFFFFF25",
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: 10,
+    },
+
+    backButtonPressed: {
+      opacity: 0.65,
+      transform: [{ scale: 0.92 }],
     },
 
     welcomeText: {

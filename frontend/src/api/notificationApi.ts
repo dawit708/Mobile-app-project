@@ -2,6 +2,10 @@
 import apiClient from "./apiClient";
 import { AppNotification } from "../store/slices/notificationSlice";
 
+// ======================================
+// RESPONSE TYPES
+// ======================================
+
 interface NotificationResponse {
   success: boolean;
   count: number;
@@ -19,8 +23,30 @@ interface DeleteNotificationResponse {
   message: string;
 }
 
+interface SendNotificationResponse {
+  success: boolean;
+  message: string;
+  recipient_count: number;
+  data: AppNotification[];
+}
+
+// ======================================
+// REQUEST TYPES
+// ======================================
+
+export interface SendNotificationToAdminPayload {
+  title: string;
+  message: string;
+}
+
+// ======================================
+// NOTIFICATION API
+// ======================================
+
 const notificationApi = {
-  // Get all notifications for the authenticated user
+  // --------------------------------------
+  // 1. GET ALL NOTIFICATIONS
+  // --------------------------------------
   async getNotifications(accessToken: string): Promise<AppNotification[]> {
     const response = await apiClient.get<NotificationResponse>(
       "/notifications",
@@ -34,7 +60,9 @@ const notificationApi = {
     return response.data.data;
   },
 
-  // Mark one notification as read
+  // --------------------------------------
+  // 2. MARK ONE NOTIFICATION AS READ
+  // --------------------------------------
   async markAsRead(
     notificationId: string,
     accessToken: string
@@ -52,7 +80,9 @@ const notificationApi = {
     return response.data.data;
   },
 
-  // Delete one notification
+  // --------------------------------------
+  // 3. DELETE ONE NOTIFICATION
+  // --------------------------------------
   async deleteNotification(
     notificationId: string,
     accessToken: string
@@ -65,6 +95,26 @@ const notificationApi = {
         },
       }
     );
+  },
+
+  // --------------------------------------
+  // 4. STUDENT SENDS NOTIFICATION TO ADMIN
+  // --------------------------------------
+  async sendNotificationToAdmin(
+    payload: SendNotificationToAdminPayload,
+    accessToken: string
+  ): Promise<SendNotificationResponse> {
+    const response = await apiClient.post<SendNotificationResponse>(
+      "/notifications/to-admin",
+      payload,
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      }
+    );
+
+    return response.data;
   },
 };
 

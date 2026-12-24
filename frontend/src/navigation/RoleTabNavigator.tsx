@@ -37,13 +37,18 @@ import MyServiceRequestsScreen from "../screens/student/MyServiceRequestsScreen"
 import CreateServiceRequestScreen from "../screens/student/CreateServiceRequestScreen";
 import EmergencyContactScreen from "../screens/student/EmergencyContactScreen";
 import NotificationsScreen from "../screens/student/NotificationsScreen";
-
+import StudentFeedbackScreen from
+  "../screens/student/StudentFeedbackScreen";
 import AdminDashboardScreen from "../screens/admin/AdminDashboardScreen";
 import AnnouncementManagementScreen from "../screens/admin/AnnouncementManagementScreen";
 import EventManagementScreen from "../screens/admin/EventManagementScreen";
 import ClubManagementScreen from "../screens/admin/ClubManagementScreen";
 import AdminFacilitiesScreen from "../screens/admin/AdminFacilitiesScreen";
-
+import ServiceRequestManagementScreen from "../screens/admin/ServiceRequestManagementScreen";
+import AdminFeedbackScreen from "../screens/admin/AdminFeedbackScreen";
+import AdminEmergencyContactsScreen from "../screens/admin/AdminEmergencyContactsScreen";
+import AdminNotificationsScreen from "../screens/admin/AdminNotificationsScreen";
+import StudentSendNotificationScreen from "../screens/student/StudentSendNotificationScreen";
 import {
   RoleStackParamList,
   RoleTabParamList,
@@ -241,7 +246,10 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
           headerBackTitle: "Dashboard",
         }}
       />
-
+<Stack.Screen
+  name="AdminEmergencyContacts"
+  component={AdminEmergencyContactsScreen}
+/>
       {/* PROFILE SCREENS */}
 
       <Stack.Screen
@@ -253,7 +261,19 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
           headerBackTitle: "Profile",
         }}
       />
+{/* ADMIN FEEDBACK MANAGEMENT */}
 
+{role === "Admin" && (
+  <Stack.Screen
+    name="AdminFeedback"
+    component={AdminFeedbackScreen}
+    options={{
+      ...screenOptions,
+      title: "Feedback Management",
+      headerBackTitle: "Dashboard",
+    }}
+  />
+)}
       <Stack.Screen
         name="NotificationSettings"
         component={NotificationSettingsScreen}
@@ -273,7 +293,19 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
           headerBackTitle: "Profile",
         }}
       />
+{/* ADMIN NOTIFICATION MANAGEMENT */}
 
+{role === "Admin" && (
+  <Stack.Screen
+    name="AdminNotifications"
+    component={AdminNotificationsScreen}
+    options={{
+      ...screenOptions,
+      title: "Notification Management",
+      headerBackTitle: "Dashboard",
+    }}
+  />
+)}
       <Stack.Screen
         name="GeneralSettings"
         component={GeneralSettingsScreen}
@@ -387,6 +419,19 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
     }}
   />
 )}
+{/* ADMIN SERVICE REQUEST MANAGEMENT */}
+
+{role === "Admin" && (
+  <Stack.Screen
+    name="AdminServiceRequests"
+    component={ServiceRequestManagementScreen}
+    options={{
+      ...screenOptions,
+      title: "Service Request Management",
+      headerBackTitle: "Dashboard",
+    }}
+  />
+)}
  {/* STUDENT CLUBS */}
       <Stack.Screen
         name="Clubs"
@@ -431,7 +476,17 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
           headerBackTitle: "My Requests",
         }}
       />
-
+  {role === "Student" && (
+        <Stack.Screen
+          name="StudentFeedback"
+          component={StudentFeedbackScreen}
+          options={{
+            ...screenOptions,
+            title: "Student Feedback",
+            headerBackTitle: "Dashboard",
+          }}
+        />
+      )}
       {/* EMERGENCY CONTACTS */}
 
       <Stack.Screen
@@ -455,6 +510,19 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
           headerBackTitle: "Dashboard",
         }}
       />
+      {/* STUDENT CONTACT ADMINISTRATION */}
+
+{role === "Student" && (
+  <Stack.Screen
+    name="StudentSendNotification"
+    component={StudentSendNotificationScreen}
+    options={{
+      ...screenOptions,
+      title: "Contact Administration",
+      headerBackTitle: "Dashboard",
+    }}
+  />
+)}
     </Stack.Navigator>
   );
 };
