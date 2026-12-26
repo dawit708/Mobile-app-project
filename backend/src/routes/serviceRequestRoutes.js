@@ -10,6 +10,12 @@ const {
   addAdminResponse,
   cancelServiceRequest,
   deleteServiceRequest,
+  getAssignedServiceRequests,
+  updateAssignedRequestStatus,
+
+  // ADMIN: STAFF ASSIGNMENT
+  getAvailableStaffMembers,
+  assignServiceRequestToStaff,
 } = require("../controllers/serviceRequestController");
 
 const authenticateToken = require("../middleware/authMiddleware");
@@ -90,6 +96,122 @@ const validateServiceRequest = require("../validators/serviceRequestValidator");
  *     responses:
  *       200:
  *         description: All requests retrieved successfully
+ */
+
+/**
+ * @swagger
+ * /api/service-requests/admin/staff:
+ *   get:
+ *     summary: Admin retrieves available Staff members
+ *     tags: [Service Requests]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Staff members retrieved successfully
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Admin permission required
+ */
+
+/**
+ * @swagger
+ * /api/service-requests/{id}/assign:
+ *   post:
+ *     summary: Admin assigns a service request to a Staff member
+ *     tags: [Service Requests]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: Service request ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - staff_id
+ *             properties:
+ *               staff_id:
+ *                 type: integer
+ *                 example: 2
+ *     responses:
+ *       201:
+ *         description: Service request assigned successfully
+ *       400:
+ *         description: Invalid request or request status
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Admin permission required
+ *       404:
+ *         description: Request or Staff member not found
+ *       409:
+ *         description: Request already has an active assignment
+ */
+
+/**
+ * @swagger
+ * /api/service-requests/staff/assigned:
+ *   get:
+ *     summary: Staff retrieves their actively assigned service requests
+ *     tags: [Service Requests]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Assigned requests retrieved successfully
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Staff permission required
+ */
+
+/**
+ * @swagger
+ * /api/service-requests/{id}/status:
+ *   patch:
+ *     summary: Staff updates the status of their assigned request
+ *     tags: [Service Requests]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - status
+ *             properties:
+ *               status:
+ *                 type: string
+ *                 enum: [accepted, in_progress, completed, rejected]
+ *               comment:
+ *                 type: string
+ *                 maxLength: 1000
+ *     responses:
+ *       200:
+ *         description: Request status updated successfully
+ *       400:
+ *         description: Invalid status or status transition
+ *       403:
+ *         description: Request is not assigned to this Staff member
+ *       404:
+ *         description: Request not found
  */
 
 /**
@@ -204,7 +326,7 @@ const validateServiceRequest = require("../validators/serviceRequestValidator");
  *         description: Request not found
  */
 
-// All routes require authentication.
+// ALL ROUTES REQUIRE AUTHENTICATION
 router.use(authenticateToken);
 
 // STUDENT AND STAFF: CREATE REQUEST
@@ -215,7 +337,7 @@ router.post(
   createServiceRequest
 );
 
-// STUDENT AND STAFF: VIEW OWN REQUESTS
+// STUDENT AND STAFF: VIEW THEIR OWN REQUESTS
 router.get(
   "/my",
   authorizeRoles("Student", "Staff"),
@@ -229,11 +351,39 @@ router.get(
   getAllServiceRequests
 );
 
+// ADMIN: GET AVAILABLE STAFF MEMBERS
+router.get(
+  "/admin/staff",
+  authorizeRoles("Admin"),
+  getAvailableStaffMembers
+);
+
+// ADMIN: ASSIGN SERVICE REQUEST TO STAFF
+router.post(
+  "/:id/assign",
+  authorizeRoles("Admin"),
+  assignServiceRequestToStaff
+);
+
+// STAFF: VIEW ACTIVELY ASSIGNED REQUESTS
+router.get(
+  "/staff/assigned",
+  authorizeRoles("Staff"),
+  getAssignedServiceRequests
+);
+
 // ADMIN: RESPOND TO A REQUEST
 router.post(
   "/:id/responses",
   authorizeRoles("Admin"),
   addAdminResponse
+);
+
+// STAFF: UPDATE STATUS OF AN ASSIGNED REQUEST
+router.patch(
+  "/:id/status",
+  authorizeRoles("Staff"),
+  updateAssignedRequestStatus
 );
 
 // STUDENT, ASSIGNED STAFF OR ADMIN: VIEW REQUEST DETAILS

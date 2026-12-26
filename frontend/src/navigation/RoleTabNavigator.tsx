@@ -49,6 +49,7 @@ import AdminFeedbackScreen from "../screens/admin/AdminFeedbackScreen";
 import AdminEmergencyContactsScreen from "../screens/admin/AdminEmergencyContactsScreen";
 import AdminNotificationsScreen from "../screens/admin/AdminNotificationsScreen";
 import StudentSendNotificationScreen from "../screens/student/StudentSendNotificationScreen";
+import StaffDashboardScreen from "../screens/staff/StaffDashboardScreen";
 import {
   RoleStackParamList,
   RoleTabParamList,
@@ -156,27 +157,36 @@ const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
       })}
     >
       <Tab.Screen
-        name="Home"
-        options={{
-          title: `${role} Dashboard`,
-          tabBarLabel: "Dashboard",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="grid-outline"
-              color={color}
-              size={size}
-            />
-          ),
-        }}
-      >
-        {() =>
-          role === "Admin" ? (
-            <AdminDashboardScreen />
-          ) : (
-            <DashboardScreen role={role} />
-          )
-        }
-      </Tab.Screen>
+  name="Home"
+  options={{
+    title: `${role} Dashboard`,
+    tabBarLabel: "Dashboard",
+    tabBarIcon: ({ color, size }) => (
+      <Ionicons
+        name="grid-outline"
+        color={color}
+        size={size}
+      />
+    ),
+  }}
+>
+  {() => {
+    switch (role) {
+      case "Admin":
+        return <AdminDashboardScreen />;
+
+      case "Staff":
+        return <StaffDashboardScreen />;
+
+      case "Student":
+        return <DashboardScreen role="Student" />;
+
+      case "Guest":
+      default:
+        return <DashboardScreen role="Guest" />;
+    }
+  }}
+</Tab.Screen>
 
       <Tab.Screen
         name="Profile"

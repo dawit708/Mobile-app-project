@@ -292,12 +292,443 @@ const getAllServiceRequests = async (req, res) => {
 };
 
 
+// GET AVAILABLE STAFF MEMBERS (ADMIN ONLY)
+const getAvailableStaffMembers = async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT
+          u.user_id,
+          u.full_name,
+          u.email,
+          u.phone_number,
+          u.profile_image_url
+       FROM users u
+       INNER JOIN roles r
+         ON u.role_id = r.role_id
+       WHERE r.role_id = 2
+         AND u.deleted_at IS NULL
+       ORDER BY u.full_name ASC`
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Staff members retrieved successfully.",
+      count: result.rows.length,
+      data: result.rows,
+    });
+  } catch (error) {
+    console.error("Get available Staff members error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve Staff members.",
+    });
+  }
+};
+
+
+// ASSIGN SERVICE REQUEST TO STAFF (ADMIN ONLY)
+const assignServiceRequestToStaff = async (req, res) => {
+  let client;
+  let transactionStarted = false;
+
+  try {
+    const requestId = Number(req.params.id);
+    const adminId = getAuthenticatedUserId(req);
+
+    const { staff_id } = req.body || {};
+    const staffId = Number(staff_id);
+
+    if (!adminId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authenticated Admin ID is missing.",
+      });
+    }
+
+    if (!isValidId(requestId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service request ID.",
+      });
+    }
+
+    if (!isValidId(staffId)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid Staff ID is required.",
+      });
+    }
+
+    client = await pool.connect();
+
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    // Verify that the selected user is a Staff account.
+    const staffResult = await client.query(
+      `SELECT
+          u.user_id,
+          u.full_name,
+          u.email
+       FROM users u
+       INNER JOIN roles r
+         ON u.role_id = r.role_id
+       WHERE u.user_id = $1
+         AND r.role_id = 2
+         AND u.deleted_at IS NULL
+       FOR UPDATE OF u`,
+      [staffId]
+    );
+
+    if (staffResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(404).json({
+        success: false,
+        message: "The selected Staff member does not exist.",
+      });
+    }
+
+    // Lock and verify the service request.
+    const requestResult = await client.query(
+      `SELECT
+          request_id,
+          title,
+          status
+       FROM service_requests
+       WHERE request_id = $1
+       FOR UPDATE`,
+      [requestId]
+    );
+
+    if (requestResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(404).json({
+        success: false,
+        message: "Service request not found.",
+      });
+    }
+
+    const request = requestResult.rows[0];
+
+    // Only submitted requests can receive a new assignment.
+    if (request.status !== "submitted") {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(400).json({
+        success: false,
+        message: `Only submitted requests can be assigned. Current status: ${request.status}.`,
+      });
+    }
+
+    // Prevent multiple active assignments.
+    const existingAssignment = await client.query(
+      `SELECT
+          assignment_id,
+          request_id,
+          staff_id,
+          assignment_status
+       FROM request_assignments
+       WHERE request_id = $1
+         AND assignment_status = 'active'
+       LIMIT 1`,
+      [requestId]
+    );
+
+    if (existingAssignment.rows.length > 0) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(409).json({
+        success: false,
+        message:
+          "This service request is already assigned to a Staff member.",
+        data: existingAssignment.rows[0],
+      });
+    }
+
+    // Create the assignment.
+    const assignmentResult = await client.query(
+      `INSERT INTO request_assignments (
+          request_id,
+          staff_id,
+          assigned_by,
+          assignment_status
+       )
+       VALUES ($1, $2, $3, 'active')
+       RETURNING *`,
+      [requestId, staffId, adminId]
+    );
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    return res.status(201).json({
+      success: true,
+      message: "Service request assigned to Staff successfully.",
+      data: {
+        assignment: assignmentResult.rows[0],
+        request,
+        staff: staffResult.rows[0],
+      },
+    });
+  } catch (error) {
+    if (client && transactionStarted) {
+      await client.query("ROLLBACK").catch(console.error);
+    }
+
+    console.error("Assign service request to Staff error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to assign service request to Staff.",
+    });
+  } finally {
+    if (client) client.release();
+  }
+};
+
+
+// GET ASSIGNED SERVICE REQUESTS (STAFF ONLY)
+const getAssignedServiceRequests = async (req, res) => {
+  try {
+    const staffId = getAuthenticatedUserId(req);
+
+    if (!staffId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authenticated Staff ID is missing.",
+      });
+    }
+
+    const result = await pool.query(
+      `SELECT
+          sr.*,
+          ra.assignment_id,
+          ra.assignment_status,
+          ra.assigned_at,
+          sc.category_name,
+          u.full_name AS requester_name,
+          u.email AS requester_email
+       FROM service_requests sr
+       INNER JOIN request_assignments ra
+         ON sr.request_id = ra.request_id
+       LEFT JOIN service_categories sc
+         ON sr.category_id = sc.category_id
+       INNER JOIN users u
+         ON sr.user_id = u.user_id
+       WHERE ra.staff_id = $1
+         AND ra.assignment_status = 'active'
+       ORDER BY ra.assigned_at DESC`,
+      [staffId]
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Assigned service requests retrieved successfully.",
+      count: result.rows.length,
+      data: result.rows,
+    });
+  } catch (error) {
+    console.error("Get assigned service requests error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve assigned service requests.",
+    });
+  }
+};
+
+
+// UPDATE ASSIGNED REQUEST STATUS (STAFF ONLY)
+const updateAssignedRequestStatus = async (req, res) => {
+  let client;
+  let transactionStarted = false;
+
+  try {
+    const requestId = Number(req.params.id);
+    const staffId = getAuthenticatedUserId(req);
+
+    const { status, comment } = req.body || {};
+
+    if (!staffId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authenticated Staff ID is missing.",
+      });
+    }
+
+    if (!isValidId(requestId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service request ID.",
+      });
+    }
+
+    const allowedStatuses = [
+      "accepted",
+      "in_progress",
+      "completed",
+      "rejected",
+    ];
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid request status.",
+        allowedStatuses,
+      });
+    }
+
+    if (
+      comment !== undefined &&
+      (typeof comment !== "string" || comment.trim().length > 1000)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Comment must be a string of maximum 1000 characters.",
+      });
+    }
+
+    client = await pool.connect();
+
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    // Verify that this request is actively assigned to this Staff member.
+    const requestResult = await client.query(
+      `SELECT
+          sr.request_id,
+          sr.status,
+          ra.assignment_id,
+          ra.assignment_status
+       FROM service_requests sr
+       INNER JOIN request_assignments ra
+         ON sr.request_id = ra.request_id
+       WHERE sr.request_id = $1
+         AND ra.staff_id = $2
+         AND ra.assignment_status = 'active'
+       FOR UPDATE OF sr, ra`,
+      [requestId, staffId]
+    );
+
+    if (requestResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(403).json({
+        success: false,
+        message: "This request is not actively assigned to you.",
+      });
+    }
+
+    const request = requestResult.rows[0];
+
+    // Allowed request status transitions.
+    const allowedTransitions = {
+      submitted: ["accepted", "rejected"],
+      accepted: ["in_progress", "rejected"],
+      in_progress: ["completed", "rejected"],
+    };
+
+    const currentStatus = request.status;
+
+    if (
+      !allowedTransitions[currentStatus] ||
+      !allowedTransitions[currentStatus].includes(status)
+    ) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(400).json({
+        success: false,
+        message: `Cannot change request status from ${currentStatus} to ${status}.`,
+      });
+    }
+
+    // Update service request status.
+    const updateResult = await client.query(
+      `UPDATE service_requests
+       SET status = $1,
+           updated_at = CURRENT_TIMESTAMP,
+           completed_at = CASE
+             WHEN $1 = 'completed' THEN CURRENT_TIMESTAMP
+             ELSE completed_at
+           END
+       WHERE request_id = $2
+       RETURNING *`,
+      [status, requestId]
+    );
+
+    // Update assignment status when Staff finishes or rejects it.
+    if (status === "completed" || status === "rejected") {
+      const assignmentStatus =
+        status === "completed" ? "completed" : "cancelled";
+
+      await client.query(
+        `UPDATE request_assignments
+         SET assignment_status = $1
+         WHERE assignment_id = $2`,
+        [assignmentStatus, request.assignment_id]
+      );
+    }
+
+    // Record status history.
+    await client.query(
+      `INSERT INTO request_status_history (
+          request_id,
+          changed_by,
+          old_status,
+          new_status,
+          comment
+       )
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        requestId,
+        staffId,
+        currentStatus,
+        status,
+        comment?.trim() ||
+          `Request status updated to ${status} by Staff.`,
+      ]
+    );
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    return res.status(200).json({
+      success: true,
+      message: "Service request status updated successfully.",
+      data: updateResult.rows[0],
+    });
+  } catch (error) {
+    if (client && transactionStarted) {
+      await client.query("ROLLBACK").catch(console.error);
+    }
+
+    console.error("Update assigned request status error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update service request status.",
+    });
+  } finally {
+    if (client) client.release();
+  }
+};
+
+
 // GET REQUEST DETAILS, HISTORY AND ADMIN RESPONSES
 const getServiceRequestById = async (req, res) => {
   try {
     const requestId = Number(req.params.id);
     const userId = getAuthenticatedUserId(req);
-    const userRole = req.user?.role;
+    const userRole = String(req.user?.role || "").trim().toLowerCase();
 
     if (!userId) {
       return res.status(401).json({
@@ -337,12 +768,13 @@ const getServiceRequestById = async (req, res) => {
 
     const request = requestResult.rows[0];
 
-    const isAdmin = userRole === "Admin";
+    const isAdmin = userRole === "admin";
+    const isStaff = userRole === "staff";
     const isOwner = String(request.user_id) === String(userId);
 
     let isAssignedStaff = false;
 
-    if (userRole === "Staff" && !isOwner) {
+    if (isStaff && !isOwner) {
       const assignmentResult = await pool.query(
         `SELECT assignment_id
          FROM request_assignments
@@ -373,8 +805,7 @@ const getServiceRequestById = async (req, res) => {
       [requestId]
     );
 
-    // Only the Admin and the original requester receive Admin responses.
-    // Assigned Staff can still view the request and its status history.
+    // Only Admin and the original requester receive Admin responses.
     let responses = [];
 
     if (isAdmin || isOwner) {
@@ -422,7 +853,7 @@ const addAdminResponse = async (req, res) => {
   try {
     const requestId = Number(req.params.id);
     const adminId = getAuthenticatedUserId(req);
-    const { response_message } = req.body;
+    const { response_message } = req.body || {};
 
     if (!adminId) {
       return res.status(401).json({
@@ -713,6 +1144,7 @@ const deleteServiceRequest = async (req, res) => {
 };
 
 
+// EXPORT CONTROLLERS
 module.exports = {
   createServiceRequest,
   getMyServiceRequests,
@@ -721,4 +1153,12 @@ module.exports = {
   addAdminResponse,
   cancelServiceRequest,
   deleteServiceRequest,
+
+  // STAFF
+  getAssignedServiceRequests,
+  updateAssignedRequestStatus,
+
+  // ADMIN: STAFF ASSIGNMENT
+  getAvailableStaffMembers,
+  assignServiceRequestToStaff,
 };
