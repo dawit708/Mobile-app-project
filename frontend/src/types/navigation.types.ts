@@ -70,4 +70,7 @@ export type RoleStackParamList = {
   AdminEmergencyContacts: undefined;
   AdminNotifications: undefined;
   StudentSendNotification: undefined;
+    AssignedServiceRequests: undefined;
+   AdminManagement: undefined;
+   StaffClubs: undefined;
 };

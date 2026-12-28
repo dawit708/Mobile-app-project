@@ -37,8 +37,9 @@ import MyServiceRequestsScreen from "../screens/student/MyServiceRequestsScreen"
 import CreateServiceRequestScreen from "../screens/student/CreateServiceRequestScreen";
 import EmergencyContactScreen from "../screens/student/EmergencyContactScreen";
 import NotificationsScreen from "../screens/student/NotificationsScreen";
-import StudentFeedbackScreen from
-  "../screens/student/StudentFeedbackScreen";
+import StudentFeedbackScreen from "../screens/student/StudentFeedbackScreen";
+import StudentSendNotificationScreen from "../screens/student/StudentSendNotificationScreen";
+
 import AdminDashboardScreen from "../screens/admin/AdminDashboardScreen";
 import AnnouncementManagementScreen from "../screens/admin/AnnouncementManagementScreen";
 import EventManagementScreen from "../screens/admin/EventManagementScreen";
@@ -48,8 +49,11 @@ import ServiceRequestManagementScreen from "../screens/admin/ServiceRequestManag
 import AdminFeedbackScreen from "../screens/admin/AdminFeedbackScreen";
 import AdminEmergencyContactsScreen from "../screens/admin/AdminEmergencyContactsScreen";
 import AdminNotificationsScreen from "../screens/admin/AdminNotificationsScreen";
-import StudentSendNotificationScreen from "../screens/student/StudentSendNotificationScreen";
+import AdminManagementScreen from "../screens/admin/AdminManagementScreen";
+
 import StaffDashboardScreen from "../screens/staff/StaffDashboardScreen";
+import AssignedServiceRequestsScreen from "../screens/staff/AssignedServiceRequestsScreen";
+import StaffClubsScreen from "../screens/staff/StaffClubsScreen";
 import {
   RoleStackParamList,
   RoleTabParamList,
@@ -59,9 +63,11 @@ import type { UserRole } from "../types/auth.types";
 
 import { useTheme } from "../context/ThemeContext";
 
+// NAVIGATION OBJECTS
 const Tab = createBottomTabNavigator<RoleTabParamList>();
 const Stack = createNativeStackNavigator<RoleStackParamList>();
 
+// COMPONENT PROPS
 interface RoleTabNavigatorProps {
   role: UserRole;
 }
@@ -69,6 +75,10 @@ interface RoleTabNavigatorProps {
 interface RoleTabsProps {
   role: UserRole;
 }
+
+// =====================================================
+// ROLE BOTTOM TAB NAVIGATOR
+// =====================================================
 
 const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
   const { colors } = useTheme();
@@ -91,6 +101,7 @@ const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
 
         headerShadowVisible: false,
 
+        // PUBLIC HOME BUTTON
         headerRight: () => (
           <Pressable
             onPress={() => {
@@ -124,9 +135,11 @@ const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
           </Pressable>
         ),
 
+        // TAB COLORS
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.secondaryText,
 
+        // TAB BAR STYLE
         tabBarStyle: {
           height: 58 + bottomSpace,
           paddingBottom: bottomSpace,
@@ -156,43 +169,53 @@ const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
         },
       })}
     >
+      {/* =========================================
+          HOME / ROLE DASHBOARD
+      ========================================= */}
+
       <Tab.Screen
-  name="Home"
-  options={{
-    title: `${role} Dashboard`,
-    tabBarLabel: "Dashboard",
-    tabBarIcon: ({ color, size }) => (
-      <Ionicons
-        name="grid-outline"
-        color={color}
-        size={size}
-      />
-    ),
-  }}
->
-  {() => {
-    switch (role) {
-      case "Admin":
-        return <AdminDashboardScreen />;
+        name="Home"
+        options={{
+          title: `${role} Dashboard`,
+          tabBarLabel: "Dashboard",
 
-      case "Staff":
-        return <StaffDashboardScreen />;
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons
+              name="grid-outline"
+              color={color}
+              size={size}
+            />
+          ),
+        }}
+      >
+        {() => {
+          switch (role) {
+            case "Admin":
+              return <AdminDashboardScreen />;
 
-      case "Student":
-        return <DashboardScreen role="Student" />;
+            case "Staff":
+              return <StaffDashboardScreen />;
 
-      case "Guest":
-      default:
-        return <DashboardScreen role="Guest" />;
-    }
-  }}
-</Tab.Screen>
+            case "Student":
+              return <DashboardScreen role="Student" />;
+
+            case "Guest":
+            default:
+              return <DashboardScreen role="Guest" />;
+          }
+        }}
+      </Tab.Screen>
+
+      {/* =========================================
+          PROFILE
+      ========================================= */}
 
       <Tab.Screen
         name="Profile"
         options={{
           title: "My Profile",
           tabBarLabel: "Profile",
+
           tabBarIcon: ({ color, size }) => (
             <Ionicons
               name="person-outline"
@@ -208,11 +231,16 @@ const RoleTabs: React.FC<RoleTabsProps> = ({ role }) => {
   );
 };
 
+// =====================================================
+// MAIN ROLE STACK NAVIGATOR
+// =====================================================
+
 const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
   role,
 }) => {
   const { colors } = useTheme();
 
+  // COMMON HEADER OPTIONS
   const screenOptions = {
     headerShown: true,
 
@@ -241,11 +269,17 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
         },
       }}
     >
+      {/* =========================================
+          MAIN ROLE TABS
+      ========================================= */}
+
       <Stack.Screen name="RoleTabs">
         {() => <RoleTabs role={role} />}
       </Stack.Screen>
 
-      {/* CAMPUS MAP */}
+      {/* =========================================
+          SHARED CAMPUS SCREENS
+      ========================================= */}
 
       <Stack.Screen
         name="CampusMap"
@@ -257,95 +291,24 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
         }}
       />
 <Stack.Screen
-  name="AdminEmergencyContacts"
-  component={AdminEmergencyContactsScreen}
+  name="StaffClubs"
+  component={StaffClubsScreen}
+  options={{
+    ...screenOptions,
+    title: "University Clubs",
+    headerBackTitle: "Dashboard",
+  }}
 />
-      {/* PROFILE SCREENS */}
-
-      <Stack.Screen
-        name="PersonalInformation"
-        component={PersonalInformationScreen}
-        options={{
-          ...screenOptions,
-          title: "Personal Information",
-          headerBackTitle: "Profile",
-        }}
-      />
-{/* ADMIN FEEDBACK MANAGEMENT */}
-
-{role === "Admin" && (
-  <Stack.Screen
-    name="AdminFeedback"
-    component={AdminFeedbackScreen}
-    options={{
-      ...screenOptions,
-      title: "Feedback Management",
-      headerBackTitle: "Dashboard",
-    }}
-  />
-)}
-      <Stack.Screen
-        name="NotificationSettings"
-        component={NotificationSettingsScreen}
-        options={{
-          ...screenOptions,
-          title: "Notifications",
-          headerBackTitle: "Profile",
-        }}
-      />
-
-      <Stack.Screen
-        name="LocationSettings"
-        component={LocationSettingsScreen}
-        options={{
-          ...screenOptions,
-          title: "Location Settings",
-          headerBackTitle: "Profile",
-        }}
-      />
-{/* ADMIN NOTIFICATION MANAGEMENT */}
-
-{role === "Admin" && (
-  <Stack.Screen
-    name="AdminNotifications"
-    component={AdminNotificationsScreen}
-    options={{
-      ...screenOptions,
-      title: "Notification Management",
-      headerBackTitle: "Dashboard",
-    }}
-  />
-)}
-      <Stack.Screen
-        name="GeneralSettings"
-        component={GeneralSettingsScreen}
-        options={{
-          ...screenOptions,
-          title: "General Settings",
-          headerBackTitle: "Profile",
-        }}
-      />
-
-      <Stack.Screen
-        name="About"
-        component={AboutScreen}
-        options={{
-          ...screenOptions,
-          title: "About Campus App",
-          headerBackTitle: "Profile",
-        }}
-      />
-
-      {/* ANNOUNCEMENTS */}
-
       <Stack.Screen
         name="Announcements"
         options={{
           ...screenOptions,
+
           title:
             role === "Admin"
               ? "Announcement Management"
               : "Announcements",
+
           headerBackTitle: "Dashboard",
         }}
       >
@@ -371,8 +334,6 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
         }}
       />
 
-      {/* EVENTS */}
-
       <Stack.Screen
         name="Events"
         component={EventsScreen}
@@ -394,56 +355,6 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
       />
 
       <Stack.Screen
-        name="EventManagement"
-        component={EventManagementScreen}
-        options={{
-          ...screenOptions,
-          title: "Event Management",
-          headerBackTitle: "Dashboard",
-        }}
-      />
-
-      {/* ADMIN CLUB MANAGEMENT */}
-
-     {role === "Admin" && (
-  <Stack.Screen
-    name="ClubManagement"
-    component={ClubManagementScreen}
-    options={{
-      ...screenOptions,
-      title: "Club Management",
-      headerBackTitle: "Dashboard",
-    }}
-  />
-)}
-
-     
-      {role === "Admin" && (
-  <Stack.Screen
-    name="AdminFacilities"
-    component={AdminFacilitiesScreen}
-    options={{
-      ...screenOptions,
-      title: "Facilities Management",
-      headerBackTitle: "Dashboard",
-    }}
-  />
-)}
-{/* ADMIN SERVICE REQUEST MANAGEMENT */}
-
-{role === "Admin" && (
-  <Stack.Screen
-    name="AdminServiceRequests"
-    component={ServiceRequestManagementScreen}
-    options={{
-      ...screenOptions,
-      title: "Service Request Management",
-      headerBackTitle: "Dashboard",
-    }}
-  />
-)}
- {/* STUDENT CLUBS */}
-      <Stack.Screen
         name="Clubs"
         component={ClubsScreen}
         options={{
@@ -452,8 +363,6 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
           headerBackTitle: "Dashboard",
         }}
       />
-
-      {/* CAMPUS FACILITIES */}
 
       <Stack.Screen
         name="CampusFacilities"
@@ -465,40 +374,6 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
         }}
       />
 
-      {/* STUDENT SERVICE REQUESTS */}
-
-      <Stack.Screen
-        name="MyServiceRequests"
-        component={MyServiceRequestsScreen}
-        options={{
-          ...screenOptions,
-          title: "My Service Requests",
-          headerBackTitle: "Dashboard",
-        }}
-      />
-
-      <Stack.Screen
-        name="CreateServiceRequest"
-        component={CreateServiceRequestScreen}
-        options={{
-          ...screenOptions,
-          title: "Create Service Request",
-          headerBackTitle: "My Requests",
-        }}
-      />
-  {role === "Student" && (
-        <Stack.Screen
-          name="StudentFeedback"
-          component={StudentFeedbackScreen}
-          options={{
-            ...screenOptions,
-            title: "Student Feedback",
-            headerBackTitle: "Dashboard",
-          }}
-        />
-      )}
-      {/* EMERGENCY CONTACTS */}
-
       <Stack.Screen
         name="EmergencyContacts"
         component={EmergencyContactScreen}
@@ -509,8 +384,6 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
         }}
       />
 
-      {/* NOTIFICATIONS */}
-
       <Stack.Screen
         name="Notifications"
         component={NotificationsScreen}
@@ -520,19 +393,212 @@ const RoleTabNavigator: React.FC<RoleTabNavigatorProps> = ({
           headerBackTitle: "Dashboard",
         }}
       />
-      {/* STUDENT CONTACT ADMINISTRATION */}
 
-{role === "Student" && (
-  <Stack.Screen
-    name="StudentSendNotification"
-    component={StudentSendNotificationScreen}
-    options={{
-      ...screenOptions,
-      title: "Contact Administration",
-      headerBackTitle: "Dashboard",
-    }}
-  />
-)}
+      {/* =========================================
+          PROFILE SETTINGS
+      ========================================= */}
+
+      <Stack.Screen
+        name="PersonalInformation"
+        component={PersonalInformationScreen}
+        options={{
+          ...screenOptions,
+          title: "Personal Information",
+          headerBackTitle: "Profile",
+        }}
+      />
+
+      <Stack.Screen
+        name="NotificationSettings"
+        component={NotificationSettingsScreen}
+        options={{
+          ...screenOptions,
+          title: "Notifications",
+          headerBackTitle: "Profile",
+        }}
+      />
+
+      <Stack.Screen
+        name="LocationSettings"
+        component={LocationSettingsScreen}
+        options={{
+          ...screenOptions,
+          title: "Location Settings",
+          headerBackTitle: "Profile",
+        }}
+      />
+
+      <Stack.Screen
+        name="GeneralSettings"
+        component={GeneralSettingsScreen}
+        options={{
+          ...screenOptions,
+          title: "General Settings",
+          headerBackTitle: "Profile",
+        }}
+      />
+
+      <Stack.Screen
+        name="About"
+        component={AboutScreen}
+        options={{
+          ...screenOptions,
+          title: "About Campus App",
+          headerBackTitle: "Profile",
+        }}
+      />
+
+      {/* =========================================
+          STUDENT SCREENS
+      ========================================= */}
+
+      {role === "Student" && (
+        <>
+          <Stack.Screen
+            name="MyServiceRequests"
+            component={MyServiceRequestsScreen}
+            options={{
+              ...screenOptions,
+              title: "My Service Requests",
+              headerBackTitle: "Dashboard",
+            }}
+          />
+
+          <Stack.Screen
+            name="CreateServiceRequest"
+            component={CreateServiceRequestScreen}
+            options={{
+              ...screenOptions,
+              title: "Create Service Request",
+              headerBackTitle: "My Requests",
+            }}
+          />
+
+          <Stack.Screen
+            name="StudentFeedback"
+            component={StudentFeedbackScreen}
+            options={{
+              ...screenOptions,
+              title: "Student Feedback",
+              headerBackTitle: "Dashboard",
+            }}
+          />
+
+          <Stack.Screen
+            name="StudentSendNotification"
+            component={StudentSendNotificationScreen}
+            options={{
+              ...screenOptions,
+              title: "Contact Administration",
+              headerBackTitle: "Dashboard",
+            }}
+          />
+        </>
+      )}
+
+      {/* =========================================
+          STAFF SCREENS
+      ========================================= */}
+
+      {role === "Staff" && (
+        <Stack.Screen
+          name="AssignedServiceRequests"
+          component={AssignedServiceRequestsScreen}
+          options={{
+            ...screenOptions,
+            title: "Assigned Service Requests",
+            headerBackTitle: "Dashboard",
+          }}
+        />
+      )}
+
+      {/* =========================================
+          ADMIN SCREENS
+      ========================================= */}
+
+      {role === "Admin" && (
+        <>
+          <Stack.Screen
+            name="AdminManagement"
+            component={AdminManagementScreen}
+            options={{
+              ...screenOptions,
+              title: "Staff Management",
+              headerBackTitle: "Dashboard",
+            }}
+          />
+
+          <Stack.Screen
+            name="AdminFeedback"
+            component={AdminFeedbackScreen}
+            options={{
+              ...screenOptions,
+              title: "Feedback Management",
+              headerBackTitle: "Dashboard",
+            }}
+          />
+
+          <Stack.Screen
+            name="AdminNotifications"
+            component={AdminNotificationsScreen}
+            options={{
+              ...screenOptions,
+              title: "Notification Management",
+              headerBackTitle: "Dashboard",
+            }}
+          />
+
+          <Stack.Screen
+            name="AdminEmergencyContacts"
+            component={AdminEmergencyContactsScreen}
+            options={{
+              ...screenOptions,
+              title: "Emergency Contact Management",
+              headerBackTitle: "Dashboard",
+            }}
+          />
+
+          <Stack.Screen
+            name="EventManagement"
+            component={EventManagementScreen}
+            options={{
+              ...screenOptions,
+              title: "Event Management",
+              headerBackTitle: "Dashboard",
+            }}
+          />
+
+          <Stack.Screen
+            name="ClubManagement"
+            component={ClubManagementScreen}
+            options={{
+              ...screenOptions,
+              title: "Club Management",
+              headerBackTitle: "Dashboard",
+            }}
+          />
+
+          <Stack.Screen
+            name="AdminFacilities"
+            component={AdminFacilitiesScreen}
+            options={{
+              ...screenOptions,
+              title: "Facilities Management",
+              headerBackTitle: "Dashboard",
+            }}
+          />
+
+          <Stack.Screen
+            name="AdminServiceRequests"
+            component={ServiceRequestManagementScreen}
+            options={{
+              ...screenOptions,
+              title: "Service Request Management",
+              headerBackTitle: "Dashboard",
+            }}
+          />
+        </>
+      )}
     </Stack.Navigator>
   );
 };

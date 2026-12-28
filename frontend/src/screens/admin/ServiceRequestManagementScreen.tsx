@@ -1,4 +1,3 @@
-
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
@@ -43,6 +42,18 @@ type ServiceRequest = {
   response_count?: number;
   latest_admin_response?: string | null;
   latest_response_at?: string | null;
+
+  // Staff assignment information returned by backend
+  assigned_staff_id?: number | null;
+  assigned_staff_name?: string | null;
+  assigned_staff_email?: string | null;
+  assignment_status?: string | null;
+};
+
+type StaffMember = {
+  user_id: number;
+  name: string;
+  email: string;
 };
 
 type RequestHistory = {
@@ -103,7 +114,7 @@ const formatStatus = (status: string) => {
 };
 
 const getPriorityColor = (priority: string) => {
-  switch (priority.toLowerCase()) {
+  switch (priority?.toLowerCase()) {
     case "high":
       return "#DC2626";
     case "normal":
@@ -116,7 +127,7 @@ const getPriorityColor = (priority: string) => {
 };
 
 const getStatusColor = (status: string) => {
-  switch (status.toLowerCase()) {
+  switch (status?.toLowerCase()) {
     case "submitted":
       return "#2563EB";
     case "assigned":
@@ -149,7 +160,7 @@ const ServiceRequestManagementScreen = () => {
   );
 
   // --------------------------------------------------
-  // MAIN REQUEST DATA
+  // REQUEST DATA
   // --------------------------------------------------
 
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
@@ -183,6 +194,21 @@ const ServiceRequestManagementScreen = () => {
 
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState("");
+
+  // --------------------------------------------------
+  // STAFF ASSIGNMENT
+  // --------------------------------------------------
+
+  const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
+
+  const [selectedStaffId, setSelectedStaffId] =
+    useState<number | null>(null);
+
+  const [loadingStaff, setLoadingStaff] = useState(false);
+  const [assigningStaff, setAssigningStaff] = useState(false);
+
+  const [assignmentError, setAssignmentError] = useState("");
+  const [assignmentSuccess, setAssignmentSuccess] = useState("");
 
   // --------------------------------------------------
   // ADMIN RESPONSE
@@ -254,6 +280,83 @@ const ServiceRequestManagementScreen = () => {
   }, [loadRequests]);
 
   // --------------------------------------------------
+  // LOAD AVAILABLE STAFF
+  // --------------------------------------------------
+
+  const loadAvailableStaff = async () => {
+    try {
+      setLoadingStaff(true);
+      setAssignmentError("");
+
+      const response = await apiClient.get(
+        "/service-requests/admin/staff"
+      );
+
+      if (!response.data?.success) {
+        throw new Error(
+          response.data?.message ||
+            "Unable to load available Staff members."
+        );
+      }
+
+      const data = response.data?.data;
+
+      if (!Array.isArray(data)) {
+        throw new Error("Invalid Staff members response.");
+      }
+
+      // Support common backend field names.
+      const normalizedStaff: StaffMember[] = data
+        .map((staff: any) => {
+          const userId = Number(
+            staff.user_id ?? staff.id
+          );
+
+          const name =
+            staff.full_name ??
+            staff.name ??
+            staff.username ??
+            staff.user_name ??
+            "Staff member";
+
+          const email = staff.email ?? "";
+
+          return {
+            user_id: userId,
+            name: String(name),
+            email: String(email),
+          };
+        })
+        .filter(
+          (staff: StaffMember) =>
+            Number.isSafeInteger(staff.user_id) &&
+            staff.user_id > 0
+        );
+
+      setStaffMembers(normalizedStaff);
+
+      if (normalizedStaff.length === 0) {
+        setAssignmentError(
+          "No available Staff members were returned."
+        );
+      }
+    } catch (err: any) {
+      console.error(
+        "Load Staff members error:",
+        err.response?.data || err.message
+      );
+
+      setAssignmentError(
+        err.response?.data?.message ||
+          err.message ||
+          "Unable to load available Staff members."
+      );
+    } finally {
+      setLoadingStaff(false);
+    }
+  };
+
+  // --------------------------------------------------
   // LOAD REQUEST DETAILS
   // --------------------------------------------------
 
@@ -288,7 +391,12 @@ const ServiceRequestManagementScreen = () => {
         throw new Error("Request details were not returned.");
       }
 
-      setSelectedRequest(details.request);
+      // Preserve assignment fields from the list if the
+      // details endpoint does not return those fields.
+      setSelectedRequest((previous) => ({
+        ...(previous || {}),
+        ...details.request,
+      }));
 
       setRequestHistory(
         Array.isArray(details.history)
@@ -330,11 +438,115 @@ const ServiceRequestManagementScreen = () => {
     setResponseMessage("");
     setResponseError("");
     setResponseSuccess("");
+
     setDetailsError("");
+    setAssignmentError("");
+    setAssignmentSuccess("");
+    setSelectedStaffId(null);
 
     setDetailsVisible(true);
 
-    await loadRequestDetails(request.request_id);
+    // Load request details and available Staff.
+    await Promise.all([
+      loadRequestDetails(request.request_id),
+      loadAvailableStaff(),
+    ]);
+  };
+
+  // --------------------------------------------------
+  // ASSIGN REQUEST TO STAFF
+  // --------------------------------------------------
+
+  const handleAssignStaff = async () => {
+    if (!selectedRequest) {
+      return;
+    }
+
+    if (!selectedStaffId) {
+      setAssignmentError(
+        "Please select a Staff member first."
+      );
+      return;
+    }
+
+    // Prevent assigning an already actively assigned request.
+    if (
+      selectedRequest.assigned_staff_id &&
+      selectedRequest.assignment_status?.toLowerCase() === "active"
+    ) {
+      setAssignmentError(
+        "This request already has an active Staff assignment."
+      );
+      return;
+    }
+
+    try {
+      setAssigningStaff(true);
+      setAssignmentError("");
+      setAssignmentSuccess("");
+
+      const response = await apiClient.post(
+        `/service-requests/${selectedRequest.request_id}/assign`,
+        {
+          staff_id: selectedStaffId,
+        }
+      );
+
+      if (!response.data?.success) {
+        throw new Error(
+          response.data?.message ||
+            "Failed to assign the service request."
+        );
+      }
+
+      const assignedStaff = staffMembers.find(
+        (staff) => staff.user_id === selectedStaffId
+      );
+
+      setAssignmentSuccess(
+        `Request successfully assigned to ${
+          assignedStaff?.name || "the selected Staff member"
+        }.`
+      );
+
+      setSelectedStaffId(null);
+
+      // Refresh list and details so the assigned Staff
+      // information can be displayed.
+      await loadRequests(false);
+
+      await loadRequestDetails(
+        selectedRequest.request_id,
+        false
+      );
+
+      // If the details endpoint does not return assignment
+      // information, update the selected request locally.
+      setSelectedRequest((previous) => {
+        if (!previous) return previous;
+
+        return {
+          ...previous,
+          assigned_staff_id: selectedStaffId,
+          assigned_staff_name: assignedStaff?.name || null,
+          assigned_staff_email: assignedStaff?.email || null,
+          assignment_status: "active",
+        };
+      });
+    } catch (err: any) {
+      console.error(
+        "Assign Staff error:",
+        err.response?.data || err.message
+      );
+
+      setAssignmentError(
+        err.response?.data?.message ||
+          err.message ||
+          "Unable to assign this request."
+      );
+    } finally {
+      setAssigningStaff(false);
+    }
   };
 
   // --------------------------------------------------
@@ -379,20 +591,17 @@ const ServiceRequestManagementScreen = () => {
         );
       }
 
-      // Clear the input after successful submission.
       setResponseMessage("");
 
       setResponseSuccess(
         "Your response was submitted successfully."
       );
 
-      // Refresh request details and response history.
       await loadRequestDetails(
         selectedRequest.request_id,
         false
       );
 
-      // Refresh the main request list and response counts.
       await loadRequests(false);
     } catch (err: any) {
       console.error(
@@ -424,8 +633,21 @@ const ServiceRequestManagementScreen = () => {
     setResponseMessage("");
     setResponseError("");
     setResponseSuccess("");
+
+    setAssignmentError("");
+    setAssignmentSuccess("");
+    setSelectedStaffId(null);
+
     setDetailsError("");
   };
+
+  // --------------------------------------------------
+  // ASSIGNMENT CHECK
+  // --------------------------------------------------
+
+  const isActivelyAssigned =
+    !!selectedRequest?.assigned_staff_id &&
+    selectedRequest?.assignment_status?.toLowerCase() === "active";
 
   // --------------------------------------------------
   // SEARCH AND FILTER
@@ -454,7 +676,8 @@ const ServiceRequestManagementScreen = () => {
         request.description?.toLowerCase().includes(keyword) ||
         request.requester_name?.toLowerCase().includes(keyword) ||
         request.requester_email?.toLowerCase().includes(keyword) ||
-        request.category_name?.toLowerCase().includes(keyword);
+        request.category_name?.toLowerCase().includes(keyword) ||
+        request.assigned_staff_name?.toLowerCase().includes(keyword);
 
       const matchesStatus =
         selectedStatus === "all" ||
@@ -485,28 +708,29 @@ const ServiceRequestManagementScreen = () => {
 
   const submittedCount = requests.filter(
     (request) =>
-      request.status.toLowerCase() === "submitted"
+      request.status?.toLowerCase() === "submitted"
   ).length;
 
   const completedCount = requests.filter(
     (request) =>
-      request.status.toLowerCase() === "completed"
+      request.status?.toLowerCase() === "completed"
   ).length;
 
   const highPriorityCount = requests.filter(
     (request) =>
-      request.priority.toLowerCase() === "high"
+      request.priority?.toLowerCase() === "high"
   ).length;
 
   // --------------------------------------------------
-// CLEAR FILTERS
-// --------------------------------------------------
+  // CLEAR FILTERS
+  // --------------------------------------------------
 
-const clearFilters = () => {
-  setSearch("");
-  setSelectedStatus("all");
-  setSelectedPriority("all");
-};
+  const clearFilters = () => {
+    setSearch("");
+    setSelectedStatus("all");
+    setSelectedPriority("all");
+  };
+
   // --------------------------------------------------
   // REQUEST CARD
   // --------------------------------------------------
@@ -611,6 +835,34 @@ const clearFilters = () => {
             </Text>
           </View>
         </View>
+
+        {/* ASSIGNED STAFF ON REQUEST CARD */}
+
+        {item.assigned_staff_name ? (
+          <View style={styles.assignedStaffRow}>
+            <Ionicons
+              name="person-circle-outline"
+              size={17}
+              color={colors.primary}
+            />
+
+            <Text style={styles.assignedStaffText}>
+              Assigned to: {item.assigned_staff_name}
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.unassignedRow}>
+            <Ionicons
+              name="person-add-outline"
+              size={16}
+              color="#D97706"
+            />
+
+            <Text style={styles.unassignedText}>
+              Not assigned yet
+            </Text>
+          </View>
+        )}
 
         {!!item.response_count && item.response_count > 0 && (
           <View style={styles.responseCountRow}>
@@ -747,6 +999,243 @@ const clearFilters = () => {
       </View>
     );
   };
+
+  // --------------------------------------------------
+  // STAFF ASSIGNMENT SECTION
+  // --------------------------------------------------
+
+  const renderStaffAssignment = () => (
+    <>
+      <Text style={styles.sectionTitle}>
+        Staff Assignment
+      </Text>
+
+      <View style={styles.assignmentCard}>
+        {isActivelyAssigned ? (
+          <>
+            <View style={styles.assignedHeader}>
+              <View style={styles.assignedIcon}>
+                <Ionicons
+                  name="checkmark-circle"
+                  size={24}
+                  color="#16A34A"
+                />
+              </View>
+
+              <View style={{ flex: 1 }}>
+                <Text style={styles.assignedTitle}>
+                  Staff Member Assigned
+                </Text>
+
+                <Text style={styles.assignedDescription}>
+                  This request currently has an active assignment.
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.assignedInfo}>
+              <Text style={styles.detailLabel}>
+                Staff Name
+              </Text>
+
+              <Text style={styles.detailValue}>
+                {selectedRequest?.assigned_staff_name ||
+                  "Not available"}
+              </Text>
+
+              <Text style={styles.detailLabel}>
+                Staff Email
+              </Text>
+
+              <Text style={styles.detailValue}>
+                {selectedRequest?.assigned_staff_email ||
+                  "Not available"}
+              </Text>
+
+              <Text style={styles.detailLabel}>
+                Assignment Status
+              </Text>
+
+              <Text style={styles.detailValue}>
+                {formatStatus(
+                  selectedRequest?.assignment_status || "active"
+                )}
+              </Text>
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={styles.assignmentHeader}>
+              <Ionicons
+                name="person-add-outline"
+                size={22}
+                color={colors.primary}
+              />
+
+              <Text style={styles.assignmentTitle}>
+                Assign to Staff
+              </Text>
+            </View>
+
+            <Text style={styles.assignmentDescription}>
+              Select an available Staff member to handle this service request.
+            </Text>
+
+            {loadingStaff ? (
+              <View style={styles.staffLoading}>
+                <ActivityIndicator
+                  size="small"
+                  color={colors.primary}
+                />
+
+                <Text style={styles.loadingText}>
+                  Loading available Staff...
+                </Text>
+              </View>
+            ) : staffMembers.length === 0 ? (
+              <View style={styles.noStaffBox}>
+                <Ionicons
+                  name="people-outline"
+                  size={24}
+                  color={colors.secondaryText}
+                />
+
+                <Text style={styles.emptyText}>
+                  No available Staff members.
+                </Text>
+
+                <Pressable
+                  style={styles.retryButton}
+                  onPress={loadAvailableStaff}
+                >
+                  <Text style={styles.retryButtonText}>
+                    Retry
+                  </Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.staffList}>
+                {staffMembers.map((staff) => {
+                  const selected =
+                    selectedStaffId === staff.user_id;
+
+                  return (
+                    <Pressable
+                      key={staff.user_id}
+                      style={[
+                        styles.staffOption,
+                        selected && styles.selectedStaffOption,
+                      ]}
+                      onPress={() => {
+                        setSelectedStaffId(staff.user_id);
+                        setAssignmentError("");
+                        setAssignmentSuccess("");
+                      }}
+                      disabled={assigningStaff}
+                    >
+                      <View style={styles.staffAvatar}>
+                        <Ionicons
+                          name="person-outline"
+                          size={20}
+                          color={colors.primary}
+                        />
+                      </View>
+
+                      <View style={styles.staffInfo}>
+                        <Text style={styles.staffName}>
+                          {staff.name}
+                        </Text>
+
+                        <Text style={styles.staffEmail}>
+                          {staff.email || "Email not available"}
+                        </Text>
+                      </View>
+
+                      <Ionicons
+                        name={
+                          selected
+                            ? "radio-button-on"
+                            : "radio-button-off"
+                        }
+                        size={22}
+                        color={
+                          selected
+                            ? colors.primary
+                            : colors.secondaryText
+                        }
+                      />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+
+            {!!assignmentError && (
+              <View style={styles.responseErrorBox}>
+                <Ionicons
+                  name="alert-circle-outline"
+                  size={17}
+                  color="#DC2626"
+                />
+
+                <Text style={styles.responseErrorText}>
+                  {assignmentError}
+                </Text>
+              </View>
+            )}
+
+            {!!assignmentSuccess && (
+              <View style={styles.responseSuccessBox}>
+                <Ionicons
+                  name="checkmark-circle-outline"
+                  size={17}
+                  color="#16A34A"
+                />
+
+                <Text style={styles.responseSuccessText}>
+                  {assignmentSuccess}
+                </Text>
+              </View>
+            )}
+
+            <Pressable
+              style={[
+                styles.assignButton,
+                (!selectedStaffId ||
+                  assigningStaff ||
+                  loadingStaff) && styles.disabledButton,
+              ]}
+              onPress={handleAssignStaff}
+              disabled={
+                !selectedStaffId ||
+                assigningStaff ||
+                loadingStaff
+              }
+            >
+              {assigningStaff ? (
+                <ActivityIndicator
+                  size="small"
+                  color="#FFFFFF"
+                />
+              ) : (
+                <Ionicons
+                  name="person-add-outline"
+                  size={18}
+                  color="#FFFFFF"
+                />
+              )}
+
+              <Text style={styles.assignButtonText}>
+                {assigningStaff
+                  ? "Assigning Staff..."
+                  : "Assign Selected Staff"}
+              </Text>
+            </Pressable>
+          </>
+        )}
+      </View>
+    </>
+  );
 
   // --------------------------------------------------
   // REQUEST DETAILS MODAL
@@ -902,6 +1391,10 @@ const clearFilters = () => {
                   {selectedRequest.user_id}
                 </Text>
               </View>
+
+              {/* STAFF ASSIGNMENT */}
+
+              {renderStaffAssignment()}
 
               {/* REQUEST STATUS */}
 
@@ -1661,6 +2154,36 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: "700",
     },
 
+    assignedStaffRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 7,
+      marginTop: 12,
+      padding: 9,
+      backgroundColor: "#16A34A12",
+      borderRadius: 9,
+    },
+
+    assignedStaffText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: "#16A34A",
+      flex: 1,
+    },
+
+    unassignedRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 7,
+      marginTop: 12,
+    },
+
+    unassignedText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: "#D97706",
+    },
+
     responseCountRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -1861,6 +2384,147 @@ const createStyles = (colors: ThemeColors) =>
       flexWrap: "wrap",
       gap: 8,
       marginBottom: 5,
+    },
+
+    // ----------------------------------------------
+    // STAFF ASSIGNMENT
+    // ----------------------------------------------
+
+    assignmentCard: {
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 13,
+      padding: 14,
+      marginBottom: 12,
+    },
+
+    assignmentHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 9,
+    },
+
+    assignmentTitle: {
+      fontSize: 15,
+      fontWeight: "bold",
+      color: colors.text,
+    },
+
+    assignmentDescription: {
+      fontSize: 12,
+      color: colors.secondaryText,
+      lineHeight: 19,
+      marginTop: 9,
+      marginBottom: 13,
+    },
+
+    staffLoading: {
+      alignItems: "center",
+      paddingVertical: 20,
+    },
+
+    staffList: {
+      gap: 9,
+    },
+
+    staffOption: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: 11,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 11,
+      backgroundColor: colors.background,
+    },
+
+    selectedStaffOption: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primary + "12",
+    },
+
+    staffAvatar: {
+      width: 39,
+      height: 39,
+      borderRadius: 12,
+      backgroundColor: colors.primary + "18",
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: 10,
+    },
+
+    staffInfo: {
+      flex: 1,
+    },
+
+    staffName: {
+      fontSize: 13,
+      fontWeight: "bold",
+      color: colors.text,
+    },
+
+    staffEmail: {
+      fontSize: 11,
+      color: colors.secondaryText,
+      marginTop: 4,
+    },
+
+    assignButton: {
+      flexDirection: "row",
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: colors.primary,
+      paddingVertical: 14,
+      borderRadius: 10,
+      marginTop: 15,
+      gap: 9,
+    },
+
+    assignButtonText: {
+      color: "#FFFFFF",
+      fontSize: 13,
+      fontWeight: "bold",
+    },
+
+    noStaffBox: {
+      alignItems: "center",
+      padding: 18,
+      borderRadius: 10,
+      backgroundColor: colors.background,
+    },
+
+    assignedHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 11,
+    },
+
+    assignedIcon: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: "#16A34A15",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+
+    assignedTitle: {
+      fontSize: 14,
+      fontWeight: "bold",
+      color: colors.text,
+    },
+
+    assignedDescription: {
+      fontSize: 11,
+      color: colors.secondaryText,
+      marginTop: 4,
+    },
+
+    assignedInfo: {
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      marginTop: 13,
+      paddingTop: 5,
     },
 
     // ----------------------------------------------

@@ -11,6 +11,7 @@ const isValidId = (id) => {
   return Number.isSafeInteger(Number(id)) && Number(id) > 0;
 };
 
+
 // CREATE SERVICE REQUEST (STUDENT AND STAFF)
 const createServiceRequest = async (req, res) => {
   const userId = getAuthenticatedUserId(req);
@@ -244,14 +245,24 @@ const getMyServiceRequests = async (req, res) => {
 
 
 // GET ALL SERVICE REQUESTS (ADMIN ONLY)
+// UPDATED: Includes currently assigned Staff information.
 const getAllServiceRequests = async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT
           sr.*,
           sc.category_name,
+
           u.full_name AS requester_name,
           u.email AS requester_email,
+
+          ra.assignment_id,
+          ra.staff_id AS assigned_staff_id,
+          ra.assignment_status,
+          ra.assigned_at,
+
+          staff.full_name AS assigned_staff_name,
+          staff.email AS assigned_staff_email,
 
           (
             SELECT COUNT(*)::INTEGER
@@ -268,10 +279,20 @@ const getAllServiceRequests = async (req, res) => {
           ) AS latest_admin_response
 
        FROM service_requests sr
+
        LEFT JOIN service_categories sc
          ON sr.category_id = sc.category_id
+
        JOIN users u
          ON sr.user_id = u.user_id
+
+       LEFT JOIN request_assignments ra
+         ON sr.request_id = ra.request_id
+        AND ra.assignment_status = 'active'
+
+       LEFT JOIN users staff
+         ON ra.staff_id = staff.user_id
+
        ORDER BY sr.submitted_at DESC`
     );
 
@@ -365,7 +386,6 @@ const assignServiceRequestToStaff = async (req, res) => {
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // Verify that the selected user is a Staff account.
     const staffResult = await client.query(
       `SELECT
           u.user_id,
@@ -391,7 +411,6 @@ const assignServiceRequestToStaff = async (req, res) => {
       });
     }
 
-    // Lock and verify the service request.
     const requestResult = await client.query(
       `SELECT
           request_id,
@@ -415,7 +434,6 @@ const assignServiceRequestToStaff = async (req, res) => {
 
     const request = requestResult.rows[0];
 
-    // Only submitted requests can receive a new assignment.
     if (request.status !== "submitted") {
       await client.query("ROLLBACK");
       transactionStarted = false;
@@ -426,7 +444,6 @@ const assignServiceRequestToStaff = async (req, res) => {
       });
     }
 
-    // Prevent multiple active assignments.
     const existingAssignment = await client.query(
       `SELECT
           assignment_id,
@@ -452,7 +469,6 @@ const assignServiceRequestToStaff = async (req, res) => {
       });
     }
 
-    // Create the assignment.
     const assignmentResult = await client.query(
       `INSERT INTO request_assignments (
           request_id,
@@ -600,7 +616,7 @@ const updateAssignedRequestStatus = async (req, res) => {
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // Verify that this request is actively assigned to this Staff member.
+    // Verify active assignment to authenticated Staff.
     const requestResult = await client.query(
       `SELECT
           sr.request_id,
@@ -629,7 +645,6 @@ const updateAssignedRequestStatus = async (req, res) => {
 
     const request = requestResult.rows[0];
 
-    // Allowed request status transitions.
     const allowedTransitions = {
       submitted: ["accepted", "rejected"],
       accepted: ["in_progress", "rejected"],
@@ -651,13 +666,14 @@ const updateAssignedRequestStatus = async (req, res) => {
       });
     }
 
-    // Update service request status.
+    // Explicit VARCHAR cast prevents PostgreSQL error 42P08.
     const updateResult = await client.query(
       `UPDATE service_requests
-       SET status = $1,
+       SET status = $1::varchar,
            updated_at = CURRENT_TIMESTAMP,
            completed_at = CASE
-             WHEN $1 = 'completed' THEN CURRENT_TIMESTAMP
+             WHEN $1::varchar = 'completed'::varchar
+             THEN CURRENT_TIMESTAMP
              ELSE completed_at
            END
        WHERE request_id = $2
@@ -665,7 +681,7 @@ const updateAssignedRequestStatus = async (req, res) => {
       [status, requestId]
     );
 
-    // Update assignment status when Staff finishes or rejects it.
+    // Finish or cancel assignment when Staff completes or rejects.
     if (status === "completed" || status === "rejected") {
       const assignmentStatus =
         status === "completed" ? "completed" : "cancelled";
@@ -678,7 +694,7 @@ const updateAssignedRequestStatus = async (req, res) => {
       );
     }
 
-    // Record status history.
+    // Save status history.
     await client.query(
       `INSERT INTO request_status_history (
           request_id,
@@ -708,10 +724,26 @@ const updateAssignedRequestStatus = async (req, res) => {
     });
   } catch (error) {
     if (client && transactionStarted) {
-      await client.query("ROLLBACK").catch(console.error);
+      await client.query("ROLLBACK").catch((rollbackError) => {
+        console.error("ROLLBACK ERROR:", rollbackError);
+      });
     }
 
-    console.error("Update assigned request status error:", error);
+    console.error(
+      "\n========== STAFF STATUS UPDATE ERROR =========="
+    );
+    console.error("Message:", error.message);
+    console.error("Code:", error.code);
+    console.error("Detail:", error.detail);
+    console.error("Hint:", error.hint);
+    console.error("Table:", error.table);
+    console.error("Column:", error.column);
+    console.error("Constraint:", error.constraint);
+    console.error("Where:", error.where);
+    console.error("Stack:", error.stack);
+    console.error(
+      "================================================\n"
+    );
 
     return res.status(500).json({
       success: false,
@@ -724,6 +756,7 @@ const updateAssignedRequestStatus = async (req, res) => {
 
 
 // GET REQUEST DETAILS, HISTORY AND ADMIN RESPONSES
+// UPDATED: Includes active assignment information.
 const getServiceRequestById = async (req, res) => {
   try {
     const requestId = Number(req.params.id);
@@ -748,13 +781,33 @@ const getServiceRequestById = async (req, res) => {
       `SELECT
           sr.*,
           sc.category_name,
+
           u.full_name AS requester_name,
-          u.email AS requester_email
+          u.email AS requester_email,
+
+          ra.assignment_id,
+          ra.staff_id AS assigned_staff_id,
+          ra.assignment_status,
+          ra.assigned_at,
+
+          staff.full_name AS assigned_staff_name,
+          staff.email AS assigned_staff_email
+
        FROM service_requests sr
+
        LEFT JOIN service_categories sc
          ON sr.category_id = sc.category_id
+
        JOIN users u
          ON sr.user_id = u.user_id
+
+       LEFT JOIN request_assignments ra
+         ON sr.request_id = ra.request_id
+        AND ra.assignment_status = 'active'
+
+       LEFT JOIN users staff
+         ON ra.staff_id = staff.user_id
+
        WHERE sr.request_id = $1`,
       [requestId]
     );
@@ -805,7 +858,7 @@ const getServiceRequestById = async (req, res) => {
       [requestId]
     );
 
-    // Only Admin and the original requester receive Admin responses.
+    // Only Admin and original requester receive Admin responses.
     let responses = [];
 
     if (isAdmin || isOwner) {
